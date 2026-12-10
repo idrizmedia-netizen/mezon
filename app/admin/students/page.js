@@ -9,6 +9,8 @@ import { api, fmtScore, useFetch } from '@/lib/client';
 export default function StudentsPage() {
   const { data, error, loading, reload } = useFetch('/api/admin/students');
   const [q, setQ] = useState('');
+  const [cls, setCls] = useState('');
+  const [newCls, setNewCls] = useState('');
   const [sel, setSel] = useState(new Set());
   const [addOpen, setAddOpen] = useState(false);
   const [created, setCreated] = useState(null);
@@ -16,9 +18,9 @@ export default function StudentsPage() {
   const [confirmDel, setConfirmDel] = useState(null);
 
   const list = useMemo(() => {
-    const s = (data?.students || []).filter((x) => !q.trim() || `${x.full_name} ${x.login} ${x.school || ''}`.toLowerCase().includes(q.trim().toLowerCase()));
+    const s = (data?.students || []).filter((x) => !cls || x.grade === cls).filter((x) => !q.trim() || `${x.full_name} ${x.login} ${x.school || ''}`.toLowerCase().includes(q.trim().toLowerCase()));
     return s;
-  }, [data, q]);
+  }, [data, q, cls]);
 
   if (loading) return <PageLoader />;
   if (error) return <ErrorBox message={error} onRetry={reload} />;
@@ -45,6 +47,26 @@ export default function StudentsPage() {
     setSel(new Set());
   };
 
+  const classes = [...new Set(data.students.map((s) => s.grade))].sort();
+
+  // Ko'rinib turgan ro'yxat (sinf va qidiruv bo'yicha) eng yaxshi ball tartibida
+  const report = async () => {
+    const ExcelJS = (await import('exceljs')).default;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Reyting');
+    ws.columns = ["O'rin", 'Ism-familiya', 'Sinf', 'Maktab', 'Login', 'Eng yaxshi', 'Oxirgi', "O'rtacha", 'Testlar'].map((header, i) => ({ header, width: i === 1 ? 32 : 14 }));
+    const num = (t) => (t === null || t === undefined ? '' : t / 10);
+    [...list]
+      .sort((a, b) => (b.best ?? -1) - (a.best ?? -1))
+      .forEach((s, i) => ws.addRow([s.best === null ? '' : i + 1, s.full_name, s.grade, s.school || '', s.login, num(s.best), num(s.last), num(s.avg), s.finished]));
+    ws.getRow(1).font = { bold: true };
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()]));
+    a.download = `mezon-hisobot-${cls || 'barcha'}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
   const remove = async () => {
     try {
       await api(`/api/admin/students/${confirmDel.id}`, { method: 'DELETE' });
@@ -62,8 +84,13 @@ export default function StudentsPage() {
         <button className="btn btn-primary" onClick={() => setAddOpen(true)}><Icon name="plus" size={16} /> O'quvchi qo'shish</button>
       </PageHeader>
 
-      <div className="card p-3">
-        <div className="relative">
+      <div className="card flex flex-wrap items-center gap-3 p-3">
+        <select className="input !w-auto" value={cls} onChange={(e) => { setCls(e.target.value); setSel(new Set()); }} aria-label="Sinf">
+          <option value="">Barcha sinflar</option>
+          {classes.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <button className="btn btn-ghost" onClick={report} disabled={!list.length}><Icon name="download" size={16} /> Excel hisobot</button>
+        <div className="relative min-w-[200px] flex-1">
           <Icon name="search" size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input className="input !pl-10" placeholder="Ism, login yoki maktab bo'yicha qidirish..." value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
@@ -74,6 +101,8 @@ export default function StudentsPage() {
           <span className="mr-auto text-sm font-bold text-indigo-900">{sel.size} ta tanlandi</span>
           <button className="btn btn-primary btn-sm" disabled={bulkBusy} onClick={() => bulk({ allowed: true }, 'Testga ruxsat berildi')}><Icon name="check" size={14} /> Ruxsat berish</button>
           <button className="btn btn-ghost btn-sm" disabled={bulkBusy} onClick={() => bulk({ allowed: false }, 'Ruxsat olib tashlandi')}><Icon name="lock" size={14} /> Ruxsatni olish</button>
+          <input className="input !w-28" value={newCls} onChange={(e) => setNewCls(e.target.value)} placeholder="11-A" aria-label="Yangi sinf" />
+          <button className="btn btn-ghost btn-sm" disabled={bulkBusy || !newCls.trim()} onClick={() => bulk({ grade: newCls }, 'Sinf belgilandi')}>Sinfga qo'shish</button>
           <button className="btn btn-ghost btn-sm" disabled={bulkBusy} onClick={() => setSel(new Set())}>Bekor qilish</button>
         </div>
       )}
@@ -101,7 +130,7 @@ export default function StudentsPage() {
                     <td className="td"><input type="checkbox" checked={sel.has(s.id)} onChange={() => toggleOne(s.id)} aria-label="Tanlash" /></td>
                     <td className="td">
                       <Link href={`/admin/students/${s.id}`} className="font-semibold text-slate-800 hover:text-indigo-600">{s.full_name}</Link>
-                      <p className="text-xs text-slate-400">{[s.school, s.phone].filter(Boolean).join(' · ') || '—'}</p>
+                      <p className="text-xs text-slate-400">{[s.grade, s.school, s.phone].filter(Boolean).join(' · ') || '—'}</p>
                     </td>
                     <td className="td font-mono text-xs text-slate-600">{s.login}</td>
                     <td className="td text-slate-600">{s.used} / {s.max_attempts}</td>
@@ -136,6 +165,7 @@ function AddStudents({ open, onClose, onDone }) {
   const [mode, setMode] = useState('one');
   const [name, setName] = useState('');
   const [school, setSchool] = useState('');
+  const [grade, setGrade] = useState('');
   const [phone, setPhone] = useState('');
   const [bulk, setBulk] = useState('');
   const [attempts, setAttempts] = useState(1);
@@ -153,7 +183,7 @@ function AddStudents({ open, onClose, onDone }) {
     if (!students.length || students.some((s) => !s.full_name)) return toast('Ism-familiyani kiriting', 'error');
     setBusy(true);
     try {
-      const r = await api('/api/admin/students', { method: 'POST', body: { students, max_attempts: attempts, allowed } });
+      const r = await api('/api/admin/students', { method: 'POST', body: { students: students.map((s) => ({ ...s, grade })), max_attempts: attempts, allowed } });
       setName(''); setSchool(''); setPhone(''); setBulk('');
       onDone(r.created);
     } catch (e) {
@@ -179,6 +209,8 @@ function AddStudents({ open, onClose, onDone }) {
             <button key={k} onClick={() => setMode(k)} className={`rounded-lg px-4 py-1.5 ${mode === k ? 'bg-white text-indigo-700 shadow' : 'text-slate-500'}`}>{l}</button>
           ))}
         </div>
+
+        <div><label className="label">Sinf</label><input className="input" value={grade} onChange={(e) => setGrade(e.target.value)} placeholder="11-A" /></div>
 
         {mode === 'one' ? (
           <>
