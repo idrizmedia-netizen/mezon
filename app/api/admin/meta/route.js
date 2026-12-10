@@ -1,4 +1,4 @@
-import { db, getSettings } from '@/lib/supabase';
+import { db, fetchAll, getSettings } from '@/lib/supabase';
 import { route, readJson, ok, must, sbCheck } from '@/lib/route';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +23,7 @@ export const GET = route(async () => {
     subjects: subjects.data.map((s, i) => ({ ...s, questions: counts[i].count || 0, need: s.kind === 'mandatory' ? 10 : 30 })),
     directions: directions.data,
     settings,
+    classes: [...new Set((await fetchAll(() => sb.from('students').select('grade').order('id'))).map((s) => s.grade))].sort(),
   });
 }, 'admin');
 
@@ -72,6 +73,21 @@ export const POST = route(async (req) => {
     }
     case 'review_toggle': {
       const { error } = await sb.from('settings').upsert({ key: 'show_review', value: b.show === true ? '1' : '0' });
+      sbCheck({ error });
+      return ok({ ok: true });
+    }
+    case 'review_classes': {
+      const value = (Array.isArray(b.classes) ? b.classes : []).map(String).join(',');
+      const { error } = await sb.from('settings').upsert({ key: 'review_classes', value });
+      sbCheck({ error });
+      return ok({ ok: true });
+    }
+    case 'exam_window': {
+      // Qiymatlar "2026-12-12T09:00" ko'rinishida, Toshkent vaqti
+      const from = String(b.from || '');
+      const to = String(b.to || '');
+      must(!from || !to || from < to, 400, 'Tugash vaqti boshlanishdan keyin bo\'lishi kerak');
+      const { error } = await sb.from('settings').upsert([{ key: 'exam_from', value: from }, { key: 'exam_to', value: to }]);
       sbCheck({ error });
       return ok({ ok: true });
     }
