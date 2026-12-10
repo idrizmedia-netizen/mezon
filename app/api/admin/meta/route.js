@@ -70,6 +70,11 @@ export const POST = route(async (req) => {
       sbCheck({ error });
       return ok({ ok: true });
     }
+    case 'review_toggle': {
+      const { error } = await sb.from('settings').upsert({ key: 'show_review', value: b.show === true ? '1' : '0' });
+      sbCheck({ error });
+      return ok({ ok: true });
+    }
     case 'settings_save': {
       const thr = Math.min(100, Math.max(1, Number(b.cert_full_threshold)));
       const mpq = Math.min(10, Math.max(0.5, Number(b.minutes_per_question)));
