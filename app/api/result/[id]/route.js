@@ -1,4 +1,4 @@
-import { db, fetchAll } from '@/lib/supabase';
+import { db, fetchAll, getSettings } from '@/lib/supabase';
 import { route, ok, must, sbCheck } from '@/lib/route';
 import { finishAttempt } from '@/lib/scoring';
 
@@ -14,7 +14,9 @@ export const GET = route(async (req, { params }, session) => {
     attempt = await finishAttempt(attempt.id);
   }
 
-  const items = await fetchAll(() =>
+  // Tahlil yopiq bo'lsa, savol va javoblar brauzerga umuman yuborilmaydi
+  const { show_review } = await getSettings();
+  const items = !show_review ? [] : await fetchAll(() =>
     sb.from('attempt_items').select('id,position,slot,question_id,correct,topic,answer').eq('attempt_id', attempt.id).order('position')
   );
   const qids = items.map((i) => i.question_id).filter(Boolean);
@@ -34,6 +36,7 @@ export const GET = route(async (req, { params }, session) => {
     total_tenths: attempt.total_tenths,
     result: attempt.result,
     recommendations: attempt.recommendations,
+    reviewOpen: show_review,
     review: items.map((i) => {
       const q = qmap[i.question_id];
       return {
