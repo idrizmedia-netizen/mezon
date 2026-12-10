@@ -24,7 +24,7 @@ export default function ResultPage({ params }) {
   if (loading) return <PageLoader text="Natija hisoblanmoqda..." />;
   if (error) return <ErrorBox message={error} onRetry={reload} />;
 
-  const { result, recommendations, review } = data;
+  const { result, recommendations, review, reviewOpen } = data;
   const pct = Math.round((result.totalTenths / result.maxTenths) * 100);
   const shown = review.filter((r) => (filter === 'all' ? true : filter === 'wrong' ? r.answer !== r.correct : r.answer === r.correct));
 
@@ -97,6 +97,12 @@ export default function ResultPage({ params }) {
         ))}
       </div>
 
+      {!reviewOpen ? (
+        <div className="card flex items-center gap-3 p-5 text-sm text-slate-600">
+          <Icon name="info" className="shrink-0 text-indigo-600" />
+          <p>Savollar tahlili hozircha yopiq. Admin ruxsat bergach, shu sahifada ko'rinadi.</p>
+        </div>
+      ) : (
       <div className="card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <h2 className="text-lg font-extrabold text-slate-900">Xatolar tahlili</h2>
@@ -156,6 +162,7 @@ export default function ResultPage({ params }) {
           </ul>
         )}
       </div>
+      )}
     </div>
   );
 }
