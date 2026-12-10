@@ -11,6 +11,28 @@ import { api } from '@/lib/client';
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const pad = (n) => String(n).padStart(2, '0');
 
+function Appeal({ testId, itemId }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [sent, setSent] = useState(false);
+  const send = async () => {
+    try {
+      await api(`/api/test/${testId}/appeal`, { method: 'POST', body: { item_id: itemId, text } });
+      setSent(true);
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  };
+  if (sent) return <p className="mt-4 text-sm font-semibold text-emerald-700">E'tirozingiz yuborildi.</p>;
+  if (!open) return <button className="btn btn-ghost btn-sm mt-4" onClick={() => setOpen(true)}><Icon name="alert" size={14} /> E'tiroz bildirish</button>;
+  return (
+    <div className="mt-4 space-y-2">
+      <textarea className="input min-h-[80px]" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="Savolda nima xato?" />
+      <button className="btn btn-primary btn-sm" onClick={send} disabled={!text.trim()}>Yuborish</button>
+    </div>
+  );
+}
+
 export default function TestPage({ params }) {
   const router = useRouter();
   const [test, setTest] = useState(null);
@@ -72,7 +94,7 @@ export default function TestPage({ params }) {
       setFinishing(true);
       setConfirm(false);
       // Barcha javoblarni (faqat saqlanmaganlarni emas) yakuniy so'rovda ham yuboramiz
-      const all = Object.entries(answersRef.current).map(([item_id, answer]) => ({ item_id, answer }));
+      const all = Object.entries({ ...answersRef.current, ...dirty.current }).map(([item_id, answer]) => ({ item_id, answer }));
       try {
         await api(`/api/test/${params.id}/finish`, { method: 'POST', body: { answers: all } });
         router.replace(`/dashboard/result/${params.id}`);
@@ -192,6 +214,7 @@ export default function TestPage({ params }) {
               );
             })}
           </ul>
+          <Appeal key={item.id} testId={params.id} itemId={item.id} />
         </section>
 
         {/* Savollar xaritasi */}
