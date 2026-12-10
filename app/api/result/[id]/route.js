@@ -16,7 +16,9 @@ export const GET = route(async (req, { params }, session) => {
   }
 
   // Tahlil yopiq bo'lsa, savol va javoblar brauzerga umuman yuborilmaydi
-  const { show_review } = await getSettings();
+  const settings = await getSettings();
+  const { data: me } = await sb.from('students').select('grade').eq('id', session.sid).maybeSingle();
+  const show_review = settings.show_review || settings.review_classes.includes(me?.grade);
   const items = !show_review ? [] : await fetchAll(() =>
     sb.from('attempt_items').select('id,position,slot,question_id,correct,topic,answer').eq('attempt_id', attempt.id).order('position')
   );
