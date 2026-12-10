@@ -1,22 +1,55 @@
-import { db } from '@/lib/supabase';
-import { route, readJson, ok, must, sbCheck } from '@/lib/route';
+import { db, fetchAll } from '@/lib/supabase';
+import { optionOrder } from '@/lib/optorder';
+import { route, ok, must, sbCheck } from '@/lib/route';
+import { finishAttempt } from '@/lib/scoring';
 
 export const dynamic = 'force-dynamic';
 
-export const POST = route(async (req, { params }, session) => {
-  const b = await readJson(req);
-  const text = String(b.text || '').trim().slice(0, 500);
-  must(text, 400, "E'tiroz matnini yozing");
-  const { data: item } = await db()
-    .from('attempt_items')
-    .select('id,question_id,attempts!inner(student_id)')
-    .eq('id', String(b.item_id))
-    .eq('attempt_id', params.id)
-    .maybeSingle();
-  must(item && item.attempts.student_id === session.sid, 404, 'Savol topilmadi');
-  const { error } = await db()
-    .from('appeals')
-    .upsert({ attempt_item_id: item.id, question_id: item.question_id, student_id: session.sid, text, status: 'new' }, { onConflict: 'attempt_item_id' });
-  sbCheck({ error }, "E'tirozni saqlab bo'lmadi");
-  return ok({ ok: true });
+export const GET = route(async (req, { params }, session) => {
+  const sb = db();
+  const { data: attempt } = await sb.from('attempts').select('*').eq('id', params.id).maybeSingle();
+  must(attempt && attempt.student_id === session.sid, 404, 'Test topilmadi');
+
+  if (attempt.status === 'in_progress' && new Date(attempt.ends_at) < new Date()) {
+    await finishAttempt(attempt.id);
+    return ok({ status: 'finished' });
+  }
+  if (attempt.status === 'finished') return ok({ status: 'finished' });
+
+  const items = await fetchAll(() =>
+    sb.from('attempt_items').select('id,position,slot,question_id,answer').eq('attempt_id', attempt.id).order('position')
+  );
+  const qids = items.map((i) => i.question_id).filter(Boolean);
+  const { data: qs, error } = await sb.from('questions').select('id,text,images,options').in('id', qids);
+  sbCheck({ error });
+  const qmap = Object.fromEntries(qs.map((q) => [q.id, q]));
+
+  return ok({
+    id: attempt.id,
+    status: attempt.status,
+    started_at: attempt.started_at,
+    ends_at: attempt.ends_at,
+    serverNow: new Date().toISOString(),
+    plan: attempt.plan.map((p) => ({
+      slot: p.slot,
+      kind: p.kind,
+      name: p.name,
+      count: p.count,
+      weight: p.weight,
+      skip: p.skip,
+      certPercent: p.certPercent ?? null,
+    })),
+    items: items.map((i) => {
+      const q = qmap[i.question_id];
+      return {
+        id: i.id,
+        position: i.position,
+        slot: i.slot,
+        text: q?.text || '',
+        images: q?.images || [],
+        options: (attempt.plan[0]?.shuffled ? optionOrder(i.id, q?.options.length || 0).map((k) => q.options[k]) : q?.options || []).map((o) => ({ text: o.text, image: o.image || null })),
+        answer: i.answer,
+      };
+    }),
+  });
 }, 'student');
