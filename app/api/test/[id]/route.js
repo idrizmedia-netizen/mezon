@@ -1,4 +1,5 @@
 import { db, fetchAll } from '@/lib/supabase';
+import { optionOrder } from '@/lib/optorder';
 import { route, ok, must, sbCheck } from '@/lib/route';
 import { finishAttempt } from '@/lib/scoring';
 
@@ -46,7 +47,7 @@ export const GET = route(async (req, { params }, session) => {
         slot: i.slot,
         text: q?.text || '',
         images: q?.images || [],
-        options: (q?.options || []).map((o) => ({ text: o.text, image: o.image || null })),
+        options: (attempt.plan[0]?.shuffled ? optionOrder(i.id, q?.options.length || 0).map((k) => q.options[k]) : q?.options || []).map((o) => ({ text: o.text, image: o.image || null })),
         answer: i.answer,
       };
     }),
