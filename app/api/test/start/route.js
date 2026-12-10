@@ -35,6 +35,12 @@ export const POST = route(async (req, ctx, session) => {
     .limit(1);
   if (running && running.length) return ok({ id: running[0].id, resumed: true });
 
+  const { exam_from, exam_to } = await getSettings();
+  const at = (v) => new Date(`${v}:00+05:00`).getTime();
+  const when = (v) => v.replace('T', ' ');
+  if (exam_from) must(Date.now() >= at(exam_from), 403, `Imtihon ${when(exam_from)} da boshlanadi`);
+  if (exam_to) must(Date.now() < at(exam_to), 403, `Imtihon vaqti ${when(exam_to)} da tugagan`);
+
   const { count: used } = await sb
     .from('attempts')
     .select('id', { count: 'exact', head: true })
@@ -113,7 +119,8 @@ export const POST = route(async (req, ctx, session) => {
 
   const minutes = Math.max(10, Math.ceil(items.length * settings.minutes_per_question));
   const now = new Date();
-  const endsAt = new Date(now.getTime() + minutes * 60 * 1000);
+  // Imtihon yopilish vaqtidan keyin davom etmaydi
+  const endsAt = new Date(Math.min(now.getTime() + minutes * 60 * 1000, exam_to ? at(exam_to) : Infinity));
 
   const { data: attempt, error: aErr } = await sb
     .from('attempts')
