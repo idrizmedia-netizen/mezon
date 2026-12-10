@@ -1,148 +1,257 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import Icon from '@/components/Icon';
-import { Badge, Bar, ConfirmModal, Empty, ErrorBox, Modal, PageLoader, StatTile, Toggle, toneForPercent } from '@/components/ui';
+import { Badge, ConfirmModal, Empty, ErrorBox, Modal, PageHeader, PageLoader, Spinner, Toggle } from '@/components/ui';
 import { toast } from '@/components/Toaster';
-import { api, fmtDate, fmtScore, useFetch } from '@/lib/client';
+import { api, fmtScore, useFetch } from '@/lib/client';
 
-const CERT = { pending: ['amber', 'Tekshiruvda'], approved: ['emerald', 'Tasdiqlangan'], rejected: ['rose', 'Rad etilgan'] };
+export default function StudentsPage() {
+  const { data, error, loading, reload } = useFetch('/api/admin/students');
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(new Set());
+  const [addOpen, setAddOpen] = useState(false);
+  const [created, setCreated] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(null);
 
-export default function StudentDetail({ params }) {
-  const { data, error, loading, reload } = useFetch(`/api/admin/students/${params.id}`);
-  const [pw, setPw] = useState(null);
-  const [confirmReset, setConfirmReset] = useState(false);
+  const list = useMemo(() => {
+    const s = (data?.students || []).filter((x) => !q.trim() || `${x.full_name} ${x.login} ${x.school || ''}`.toLowerCase().includes(q.trim().toLowerCase()));
+    return s;
+  }, [data, q]);
 
   if (loading) return <PageLoader />;
   if (error) return <ErrorBox message={error} onRetry={reload} />;
 
-  const { student, attempts, certificates, subjects } = data;
-  const finished = attempts.filter((a) => a.status === 'finished');
-  const best = finished.reduce((m, a) => Math.max(m, a.total_tenths || 0), 0);
-  const avg = finished.length ? Math.round(finished.reduce((n, a) => n + a.total_tenths, 0) / finished.length) : null;
+  const allowedCount = data.students.filter((s) => s.allowed && s.active).length;
+  const allSel = list.length > 0 && list.every((s) => sel.has(s.id));
+  const toggleAll = () => setSel(allSel ? new Set() : new Set(list.map((s) => s.id)));
+  const toggleOne = (id) => setSel((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
-  const patch = async (body, msg) => {
+  const patch = async (ids, body, msg) => {
     try {
-      const r = await api(`/api/admin/students/${params.id}`, { method: 'PATCH', body });
-      if (msg) toast(msg, 'success');
+      await api('/api/admin/students', { method: 'PATCH', body: { ids, ...body } });
+      toast(msg, 'success');
       reload();
-      return r;
     } catch (e) {
       toast(e.message, 'error');
     }
   };
 
-  const reset = async () => {
-    const r = await patch({ reset_password: true });
-    setConfirmReset(false);
-    if (r?.password) setPw(r.password);
+  const bulk = async (body, msg) => {
+    setBulkBusy(true);
+    await patch([...sel], body, msg);
+    setBulkBusy(false);
+    setSel(new Set());
+  };
+
+  const remove = async () => {
+    try {
+      await api(`/api/admin/students/${confirmDel.id}`, { method: 'DELETE' });
+      toast("O'quvchi o'chirildi", 'success');
+      setConfirmDel(null);
+      reload();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
   };
 
   return (
     <div className="space-y-5">
-      <Link href="/admin/students" className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-indigo-600"><Icon name="left" size={16} /> O'quvchilar</Link>
+      <PageHeader title="O'quvchilar" subtitle={`Jami ${data.students.length} ta · testga ruxsat berilgan: ${allowedCount} ta`}>
+        <button className="btn btn-primary" onClick={() => setAddOpen(true)}><Icon name="plus" size={16} /> O'quvchi qo'shish</button>
+      </PageHeader>
 
-      <div className="card p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-extrabold text-slate-900">{student.full_name}</h1>
-            <p className="mt-1 text-sm text-slate-500">Login: <span className="font-mono font-semibold text-slate-700">{student.login}</span></p>
-            <p className="text-sm text-slate-400">{[student.school, student.phone].filter(Boolean).join(' · ')}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-              Testga ruxsat <Toggle checked={student.allowed} label="Ruxsat" onChange={(v) => patch({ allowed: v }, v ? 'Ruxsat berildi' : 'Ruxsat olindi')} />
-            </label>
-            <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-              Faol <Toggle checked={student.active} label="Faol" onChange={(v) => patch({ active: v }, v ? 'Hisob faollashtirildi' : 'Hisob bloklandi')} />
-            </label>
-          </div>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-slate-600">Urinishlar soni:</span>
-            <input
-              className="input !w-20 !py-1.5"
-              type="number"
-              min="1"
-              max="50"
-              defaultValue={student.max_attempts}
-              onBlur={(e) => Number(e.target.value) !== student.max_attempts && patch({ max_attempts: e.target.value }, 'Saqlandi')}
-            />
-          </div>
-          <button className="btn btn-ghost btn-sm" onClick={() => setConfirmReset(true)}><Icon name="key" size={14} /> Yangi parol yaratish</button>
+      <div className="card p-3">
+        <div className="relative">
+          <Icon name="search" size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input className="input !pl-10" placeholder="Ism, login yoki maktab bo'yicha qidirish..." value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile icon="flag" label="Testlar" value={finished.length} hint={`${attempts.length - finished.length} ta jarayonda`} />
-        <StatTile icon="star" label="Eng yuqori" value={finished.length ? fmtScore(best) : '—'} tone="emerald" />
-        <StatTile icon="target" label="O'rtacha" value={fmtScore(avg)} tone="amber" />
-        <StatTile icon="award" label="Sertifikat" value={certificates.filter((c) => c.status === 'approved').length} tone="teal" />
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="card p-5">
-          <h2 className="mb-4 font-extrabold text-slate-900">Fanlar bo'yicha o'zlashtirish</h2>
-          {subjects.length === 0 ? <Empty icon="layers" title="Ma'lumot yo'q" /> : (
-            <ul className="space-y-3.5">
-              {subjects.map((s) => (
-                <li key={s.name + s.kind}>
-                  <div className="mb-1 flex justify-between text-sm"><span className="font-semibold text-slate-700">{s.name}</span><span className="font-bold">{s.accuracy}% <span className="text-xs font-normal text-slate-400">({s.correct}/{s.asked})</span></span></div>
-                  <Bar value={s.accuracy} tone={toneForPercent(s.accuracy)} />
-                </li>
-              ))}
-            </ul>
-          )}
+      {sel.size > 0 && (
+        <div className="card sticky top-2 z-20 flex flex-wrap items-center gap-2 border-indigo-200 bg-indigo-50 p-3">
+          <span className="mr-auto text-sm font-bold text-indigo-900">{sel.size} ta tanlandi</span>
+          <button className="btn btn-primary btn-sm" disabled={bulkBusy} onClick={() => bulk({ allowed: true }, 'Testga ruxsat berildi')}><Icon name="check" size={14} /> Ruxsat berish</button>
+          <button className="btn btn-ghost btn-sm" disabled={bulkBusy} onClick={() => bulk({ allowed: false }, 'Ruxsat olib tashlandi')}><Icon name="lock" size={14} /> Ruxsatni olish</button>
+          <button className="btn btn-ghost btn-sm" disabled={bulkBusy} onClick={() => setSel(new Set())}>Bekor qilish</button>
         </div>
+      )}
 
-        <div className="card">
-          <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-extrabold text-slate-900">Sertifikatlar</h2></div>
-          {certificates.length === 0 ? <Empty icon="award" title="Sertifikat yo'q" /> : (
-            <ul className="divide-y divide-slate-100">
-              {certificates.map((c) => (
-                <li key={c.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                  <a href={c.file_url} target="_blank" rel="noreferrer" className="min-w-0 text-sm font-semibold text-slate-700 hover:text-indigo-600">{c.subject_name} — {c.percent}%</a>
-                  <Badge tone={CERT[c.status][0]}>{CERT[c.status][1]}</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-
-      <div className="card">
-        <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-extrabold text-slate-900">Urinishlar tarixi</h2></div>
-        {attempts.length === 0 ? <Empty icon="file" title="Hali test topshirilmagan" /> : (
-          <ul className="divide-y divide-slate-100">
-            {attempts.map((a) => (
-              <li key={a.id} className="px-5 py-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm text-slate-500">{fmtDate(a.finished_at || a.started_at)}</p>
-                  {a.status === 'finished' ? <span className="text-xl font-extrabold text-indigo-700">{fmtScore(a.total_tenths)} <span className="text-sm font-semibold text-slate-400">/ 189</span></span> : <Badge tone="amber">Jarayonda</Badge>}
-                </div>
-                {a.slots && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {a.slots.map((s) => (
-                      <span key={s.slot} className="badge bg-slate-100 text-slate-600">
-                        {s.name}: {fmtScore(s.scoreTenths)}{s.skip ? ' (sertifikat)' : ` · ${s.correct}/${s.asked}`}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
+      <div className="card overflow-hidden">
+        {list.length === 0 ? (
+          <Empty icon="users" title="O'quvchi topilmadi" text="Yangi o'quvchi qo'shing — tizim avtomatik login va parol yaratadi." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px]">
+              <thead className="border-b border-slate-100 bg-slate-50/70">
+                <tr>
+                  <th className="th w-10"><input type="checkbox" checked={allSel} onChange={toggleAll} aria-label="Hammasini tanlash" /></th>
+                  <th className="th">O'quvchi</th>
+                  <th className="th">Login</th>
+                  <th className="th">Urinish</th>
+                  <th className="th">Oxirgi / Eng yaxshi</th>
+                  <th className="th">Ruxsat</th>
+                  <th className="th" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {list.map((s) => (
+                  <tr key={s.id} className={`${sel.has(s.id) ? 'bg-indigo-50/40' : ''} ${s.active ? '' : 'opacity-50'}`}>
+                    <td className="td"><input type="checkbox" checked={sel.has(s.id)} onChange={() => toggleOne(s.id)} aria-label="Tanlash" /></td>
+                    <td className="td">
+                      <Link href={`/admin/students/${s.id}`} className="font-semibold text-slate-800 hover:text-indigo-600">{s.full_name}</Link>
+                      <p className="text-xs text-slate-400">{[s.school, s.phone].filter(Boolean).join(' · ') || '—'}</p>
+                    </td>
+                    <td className="td font-mono text-xs text-slate-600">{s.login}</td>
+                    <td className="td text-slate-600">{s.used} / {s.max_attempts}</td>
+                    <td className="td">
+                      {s.finished ? (
+                        <span className="font-bold text-slate-700">{fmtScore(s.last)} <span className="font-normal text-slate-400">/ {fmtScore(s.best)}</span></span>
+                      ) : <span className="text-slate-300">—</span>}
+                    </td>
+                    <td className="td"><Toggle checked={s.allowed} label="Testga ruxsat" onChange={(v) => patch([s.id], { allowed: v }, v ? 'Ruxsat berildi' : 'Ruxsat olindi')} /></td>
+                    <td className="td text-right">
+                      <div className="flex justify-end gap-1">
+                        <Link href={`/admin/students/${s.id}`} className="btn btn-ghost btn-sm" aria-label="Batafsil"><Icon name="eye" size={14} /></Link>
+                        <button className="btn btn-ghost btn-sm text-rose-600" onClick={() => setConfirmDel(s)} aria-label="O'chirish"><Icon name="trash" size={14} /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
-      <ConfirmModal open={confirmReset} onClose={() => setConfirmReset(false)} onConfirm={reset} title="Yangi parol yaratish" text="Eski parol ishlamay qoladi. Yangi parol bir marta ko'rsatiladi." confirmText="Yaratish" />
-      <Modal open={!!pw} onClose={() => setPw(null)} title="Yangi parol" footer={<button className="btn btn-primary" onClick={() => setPw(null)}>Yopish</button>}>
-        <p className="text-sm text-slate-600">Login: <b className="font-mono">{student.login}</b></p>
-        <p className="mt-2 text-sm text-slate-600">Yangi parol:</p>
-        <p className="mt-1 rounded-xl bg-indigo-50 px-4 py-3 text-center font-mono text-2xl font-extrabold tracking-wider text-indigo-700">{pw}</p>
-        <p className="mt-3 text-xs text-slate-400">Bu parol faqat hozir ko'rinadi. Saqlab oling.</p>
-      </Modal>
+      <AddStudents open={addOpen} onClose={() => setAddOpen(false)} onDone={(c) => { setAddOpen(false); setCreated(c); reload(); }} />
+      <Credentials list={created} onClose={() => setCreated(null)} />
+      <ConfirmModal open={!!confirmDel} onClose={() => setConfirmDel(null)} onConfirm={remove} danger title="O'quvchini o'chirish" text={`"${confirmDel?.full_name}" va uning barcha natijalari butunlay o'chiriladi. Bu amalni qaytarib bo'lmaydi.`} confirmText="O'chirish" />
     </div>
+  );
+}
+
+function AddStudents({ open, onClose, onDone }) {
+  const [mode, setMode] = useState('one');
+  const [name, setName] = useState('');
+  const [school, setSchool] = useState('');
+  const [phone, setPhone] = useState('');
+  const [bulk, setBulk] = useState('');
+  const [attempts, setAttempts] = useState(1);
+  const [allowed, setAllowed] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    const students =
+      mode === 'one'
+        ? [{ full_name: name, school, phone }]
+        : bulk.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+            const [full_name, school, phone] = l.split(/[,;\t]/).map((x) => x.trim());
+            return { full_name, school, phone };
+          });
+    if (!students.length || students.some((s) => !s.full_name)) return toast('Ism-familiyani kiriting', 'error');
+    setBusy(true);
+    try {
+      const r = await api('/api/admin/students', { method: 'POST', body: { students, max_attempts: attempts, allowed } });
+      setName(''); setSchool(''); setPhone(''); setBulk('');
+      onDone(r.created);
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="O'quvchi qo'shish"
+      footer={<>
+        <button className="btn btn-ghost" onClick={onClose}>Bekor qilish</button>
+        <button className="btn btn-primary" disabled={busy} onClick={submit}>{busy && <Spinner className="!h-4 !w-4 !border-white/40 !border-t-white" />} Yaratish</button>
+      </>}
+    >
+      <div className="space-y-4">
+        <div className="inline-flex rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+          {[['one', 'Bitta'], ['many', "Ko'pchilik (ro'yxat)"]].map(([k, l]) => (
+            <button key={k} onClick={() => setMode(k)} className={`rounded-lg px-4 py-1.5 ${mode === k ? 'bg-white text-indigo-700 shadow' : 'text-slate-500'}`}>{l}</button>
+          ))}
+        </div>
+
+        {mode === 'one' ? (
+          <>
+            <div><label className="label">Ism-familiya *</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Aliyev Vali" /></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><label className="label">Maktab</label><input className="input" value={school} onChange={(e) => setSchool(e.target.value)} placeholder="12-maktab" /></div>
+              <div><label className="label">Telefon</label><input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" /></div>
+            </div>
+          </>
+        ) : (
+          <div>
+            <label className="label">Har qatorga bitta o'quvchi</label>
+            <textarea className="input min-h-[160px] font-mono text-xs" value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={'Aliyev Vali, 12-maktab, +998901234567\nKarimova Zilola, 5-maktab\nTo\'xtayev Sanjar'} />
+            <p className="mt-1 text-xs text-slate-400">Format: Ism-familiya, maktab, telefon (maktab va telefon ixtiyoriy). Bir vaqtda 200 tagacha.</p>
+          </div>
+        )}
+
+        <div className="grid items-end gap-3 sm:grid-cols-2">
+          <div><label className="label">Urinishlar soni</label><input className="input" type="number" min="1" max="50" value={attempts} onChange={(e) => setAttempts(e.target.value)} /></div>
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-semibold text-slate-700">
+            <input type="checkbox" checked={allowed} onChange={(e) => setAllowed(e.target.checked)} /> Darhol testga ruxsat berish
+          </label>
+        </div>
+        <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Login va parol avtomatik yaratiladi va yaratilgandan so'ng <b>bir marta</b> ko'rsatiladi. Parollar bazada shifrlangan holda saqlanadi.</p>
+      </div>
+    </Modal>
+  );
+}
+
+function Credentials({ list, onClose }) {
+  const copyAll = async () => {
+    const text = list.map((c) => `${c.full_name}\nLogin: ${c.login}\nParol: ${c.password}`).join('\n\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Nusxa olindi', 'success');
+    } catch {
+      toast('Nusxa olib bo\'lmadi', 'error');
+    }
+  };
+  const csv = () => {
+    const rows = ['Ism-familiya;Login;Parol', ...list.map((c) => `${c.full_name};${c.login};${c.password}`)].join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + rows], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'mezon-login-parol.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  return (
+    <Modal
+      open={!!list}
+      onClose={onClose}
+      wide
+      title="Login va parollar tayyor"
+      footer={<>
+        <button className="btn btn-ghost" onClick={copyAll}>Nusxa olish</button>
+        <button className="btn btn-ghost" onClick={csv}><Icon name="download" size={16} /> CSV</button>
+        <button className="btn btn-ghost" onClick={() => window.print()}><Icon name="printer" size={16} /> Chop etish</button>
+        <button className="btn btn-primary" onClick={onClose}>Yopish</button>
+      </>}
+    >
+      <div className="mb-3 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+        <Icon name="alert" size={16} className="mt-0.5 shrink-0" /> Parollar faqat hozir ko'rinadi. Saqlab oling va o'quvchilarga yetkazing. Yo'qotilsa, o'quvchi sahifasidan yangi parol yaratish mumkin.
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead><tr><th className="th">Ism-familiya</th><th className="th">Login</th><th className="th">Parol</th></tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {(list || []).map((c) => (
+              <tr key={c.id}><td className="td font-semibold">{c.full_name}</td><td className="td font-mono">{c.login}</td><td className="td font-mono font-bold text-indigo-700">{c.password}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Modal>
   );
 }
