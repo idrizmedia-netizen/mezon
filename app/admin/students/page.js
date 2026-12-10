@@ -1,6 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import ExcelStudents from '@/components/ExcelStudents';
 import Icon from '@/components/Icon';
 import { Badge, ConfirmModal, Empty, ErrorBox, Modal, PageHeader, PageLoader, Spinner, Toggle } from '@/components/ui';
 import { toast } from '@/components/Toaster';
@@ -168,13 +169,16 @@ function AddStudents({ open, onClose, onDone }) {
   const [grade, setGrade] = useState('');
   const [phone, setPhone] = useState('');
   const [bulk, setBulk] = useState('');
+  const [rows, setRows] = useState([]);
   const [attempts, setAttempts] = useState(1);
   const [allowed, setAllowed] = useState(true);
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
     const students =
-      mode === 'one'
+      mode === 'excel'
+        ? rows
+        : mode === 'one'
         ? [{ full_name: name, school, phone }]
         : bulk.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
             const [full_name, school, phone] = l.split(/[,;\t]/).map((x) => x.trim());
@@ -183,8 +187,8 @@ function AddStudents({ open, onClose, onDone }) {
     if (!students.length || students.some((s) => !s.full_name)) return toast('Ism-familiyani kiriting', 'error');
     setBusy(true);
     try {
-      const r = await api('/api/admin/students', { method: 'POST', body: { students: students.map((s) => ({ ...s, grade })), max_attempts: attempts, allowed } });
-      setName(''); setSchool(''); setPhone(''); setBulk('');
+      const r = await api('/api/admin/students', { method: 'POST', body: { students: students.map((s) => ({ ...s, grade: s.grade || grade })), max_attempts: attempts, allowed } });
+      setName(''); setSchool(''); setPhone(''); setBulk(''); setRows([]);
       onDone(r.created);
     } catch (e) {
       toast(e.message, 'error');
@@ -205,14 +209,14 @@ function AddStudents({ open, onClose, onDone }) {
     >
       <div className="space-y-4">
         <div className="inline-flex rounded-xl bg-slate-100 p-1 text-sm font-semibold">
-          {[['one', 'Bitta'], ['many', "Ko'pchilik (ro'yxat)"]].map(([k, l]) => (
+          {[['one', 'Bitta'], ['many', "Ko'pchilik (ro'yxat)"], ['excel', 'Excel']].map(([k, l]) => (
             <button key={k} onClick={() => setMode(k)} className={`rounded-lg px-4 py-1.5 ${mode === k ? 'bg-white text-indigo-700 shadow' : 'text-slate-500'}`}>{l}</button>
           ))}
         </div>
 
         <div><label className="label">Sinf</label><input className="input" value={grade} onChange={(e) => setGrade(e.target.value)} placeholder="11-A" /></div>
 
-        {mode === 'one' ? (
+        {mode === 'excel' ? <ExcelStudents rows={rows} onRows={setRows} /> : mode === 'one' ? (
           <>
             <div><label className="label">Ism-familiya *</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Aliyev Vali" /></div>
             <div className="grid gap-3 sm:grid-cols-2">
