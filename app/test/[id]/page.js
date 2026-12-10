@@ -122,6 +122,17 @@ export default function TestPage({ params }) {
     return () => clearInterval(t);
   }, [test, finish]);
 
+  // Boshqa oynaga o'tishni qayd etish
+  useEffect(() => {
+    const h = () => {
+      if (document.visibilityState !== 'hidden' || finishedRef.current) return;
+      api(`/api/test/${params.id}/blur`, { method: 'POST' }).catch(() => {});
+      toast("Boshqa oynaga o'tganingiz qayd etildi", 'error');
+    };
+    document.addEventListener('visibilitychange', h);
+    return () => document.removeEventListener('visibilitychange', h);
+  }, [params.id]);
+
   // Sahifani tark etishdan oldin ogohlantirish
   useEffect(() => {
     const h = (e) => {
