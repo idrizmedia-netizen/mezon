@@ -1,3 +1,4 @@
+import { regrade } from '@/lib/regrade';
 import { db, publicPrefix } from '@/lib/supabase';
 import { route, readJson, ok, must, sbCheck, HttpError } from '@/lib/route';
 
@@ -85,9 +86,15 @@ export const PATCH = route(async (req) => {
   if (Number.isInteger(parseInt(body.subject_id, 10))) patch.subject_id = parseInt(body.subject_id, 10);
   if (typeof body.active === 'boolean') patch.active = body.active;
   must(Object.keys(patch).length > 0, 400, 'O\'zgartirish ko\'rsatilmagan');
+  const { data: old } = await db().from('questions').select('options').eq('id', body.id).maybeSingle();
   const { error } = await db().from('questions').update(patch).eq('id', body.id);
   sbCheck({ error });
-  return ok({ ok: true });
+  // Variantlar o'zgarmagan bo'lsagina qayta hisoblash xavfsiz
+  const same =
+    patch.options && old && old.options.length === patch.options.length &&
+    old.options.every((o, i) => o.text === patch.options[i].text && (o.image || null) === patch.options[i].image);
+  const regraded = same ? await regrade(body.id, patch.correct, patch.options.length) : 0;
+  return ok({ ok: true, regraded, skipped: Boolean(patch.options && !same) });
 }, 'admin');
 
 export const DELETE = route(async (req) => {
