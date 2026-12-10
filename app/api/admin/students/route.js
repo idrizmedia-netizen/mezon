@@ -60,6 +60,7 @@ export const POST = route(async (req) => {
       full_name,
       phone: clean(s.phone, 30) || null,
       school: clean(s.school, 120) || null,
+      grade: clean(s.grade, 20).toUpperCase() || '11',
       customLogin: clean(s.login, 40).toLowerCase() || null,
       customPassword: clean(s.password, 60) || null,
     };
@@ -111,6 +112,7 @@ export const POST = route(async (req) => {
       password,
       phone: p.phone,
       school: p.school,
+      grade: p.grade,
       password_hash: await bcrypt.hash(password, 9),
       allowed,
       max_attempts: maxAttempts,
@@ -138,6 +140,7 @@ export const PATCH = route(async (req) => {
   if (typeof body.allowed === 'boolean') patch.allowed = body.allowed;
   if (typeof body.active === 'boolean') patch.active = body.active;
   if (body.max_attempts !== undefined) patch.max_attempts = Math.min(50, Math.max(1, parseInt(body.max_attempts, 10) || 1));
+  if (clean(body.grade, 20)) patch.grade = clean(body.grade, 20).toUpperCase();
   must(Object.keys(patch).length > 0, 400, 'O\'zgartirish ko\'rsatilmagan');
   const { error } = await db().from('students').update(patch).in('id', ids);
   sbCheck({ error });
