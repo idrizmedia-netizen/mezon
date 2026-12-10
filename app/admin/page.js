@@ -1,8 +1,42 @@
 'use client';
+import { useState } from 'react';
 import Link from 'next/link';
+import { toast } from '@/components/Toaster';
 import Icon from '@/components/Icon';
-import { Bar, Empty, ErrorBox, PageHeader, PageLoader, StatTile, toneForPercent } from '@/components/ui';
-import { fmtDate, fmtScore, useFetch } from '@/lib/client';
+import { Bar, Empty, ErrorBox, PageHeader, PageLoader, StatTile, Toggle, toneForPercent } from '@/components/ui';
+import { api, fmtDate, fmtScore, useFetch } from '@/lib/client';
+
+function ReviewSwitch() {
+  const { data, error } = useFetch('/api/admin/meta');
+  const [value, setValue] = useState(null);
+  const [busy, setBusy] = useState(false);
+  if (error) return <ErrorBox message={error} />;
+  if (!data) return null;
+  const on = value ?? data.settings.show_review;
+
+  const change = async (show) => {
+    setBusy(true);
+    try {
+      await api('/api/admin/meta', { method: 'POST', body: { action: 'review_toggle', show } });
+      setValue(show);
+      toast(show ? 'Tahlil ochildi' : 'Tahlil yopildi', 'success');
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card flex items-center justify-between gap-4 p-4">
+      <div>
+        <p className="font-bold text-slate-800">Savollar tahlili: {on ? 'ochiq' : 'yopiq'}</p>
+        <p className="text-xs text-slate-500">Ochiq bo'lsa, o'quvchilar yakunlangan testda savollar, to'g'ri javoblar va izohlarni ko'radi.</p>
+      </div>
+      <Toggle checked={on} onChange={change} disabled={busy} label="Savollar tahlili" />
+    </div>
+  );
+}
 
 export default function AdminHome() {
   const { data, error, loading, reload } = useFetch('/api/admin/stats');
@@ -16,6 +50,8 @@ export default function AdminHome() {
   return (
     <div className="space-y-5">
       <PageHeader title="Boshqaruv paneli" subtitle="Platforma bo'yicha umumiy statistika" />
+
+      <ReviewSwitch />
 
       {counts.pendingCerts > 0 && (
         <Link href="/admin/certificates" className="card flex items-center justify-between gap-3 border-amber-200 bg-amber-50 p-4 transition hover:shadow-soft">
