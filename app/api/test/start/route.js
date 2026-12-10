@@ -1,5 +1,7 @@
 import { db, fetchAll, getSettings } from '@/lib/supabase';
 import { route, readJson, ok, must, sbCheck } from '@/lib/route';
+import crypto from 'crypto';
+import { optionOrder } from '@/lib/optorder';
 import { shuffle } from '@/lib/util';
 import { buildPlan, norm } from '@/lib/dtm';
 import { closeExpired, finishAttempt } from '@/lib/scoring';
@@ -90,18 +92,20 @@ export const POST = route(async (req, ctx, session) => {
     if (!ids.length) {
       must(false, 409, `"${slot.name}" fanida hali savollar yuklanmagan. Admin bilan bog'laning.`);
     }
-    const { data: qs, error } = await sb.from('questions').select('id,correct,topic').in('id', ids);
+    const { data: qs, error } = await sb.from('questions').select('id,correct,topic,options').in('id', ids);
     sbCheck({ error });
     const qmap = Object.fromEntries(qs.map((q) => [q.id, q]));
     for (const id of ids) {
       const q = qmap[id];
       if (!q) continue;
+      const itemId = crypto.randomUUID();
       items.push({
+        id: itemId,
         slot: slot.slot,
         position: position++,
         subject_id: slot.subject_id,
         question_id: id,
-        correct: q.correct,
+        correct: optionOrder(itemId, q.options.length).indexOf(q.correct),
         topic: q.topic,
       });
     }
@@ -116,7 +120,7 @@ export const POST = route(async (req, ctx, session) => {
     .insert({
       student_id: student.id,
       direction_id: directionId,
-      plan,
+      plan: plan.map((p) => ({ ...p, shuffled: true })),
       started_at: now.toISOString(),
       ends_at: endsAt.toISOString(),
     })
