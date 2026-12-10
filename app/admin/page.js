@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { toast } from '@/components/Toaster';
+import ExamSettings from '@/components/ExamSettings';
 import Icon from '@/components/Icon';
 import { Bar, Empty, ErrorBox, PageHeader, PageLoader, StatTile, Toggle, toneForPercent } from '@/components/ui';
 import { api, fmtDate, fmtScore, useFetch } from '@/lib/client';
@@ -52,6 +53,7 @@ export default function AdminHome() {
       <PageHeader title="Boshqaruv paneli" subtitle="Platforma bo'yicha umumiy statistika" />
 
       <ReviewSwitch />
+      <ExamSettings />
 
       {counts.pendingCerts > 0 && (
         <Link href="/admin/certificates" className="card flex items-center justify-between gap-3 border-amber-200 bg-amber-50 p-4 transition hover:shadow-soft">
