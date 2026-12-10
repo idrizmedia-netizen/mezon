@@ -326,8 +326,8 @@ function EditModal({ item, onClose, subjects, defaultSubject, onDone, label }) {
     setBusy(true);
     try {
       const body = { id: item.id, subject_id: Number(f.subject_id), text: f.text, images: f.images, options: f.options, correct: f.correct, explanation: f.explanation, topic: f.topic };
-      await api('/api/admin/questions', { method: item.id ? 'PATCH' : 'POST', body });
-      toast('Saqlandi', 'success');
+      const r = await api('/api/admin/questions', { method: item.id ? 'PATCH' : 'POST', body });
+      toast(r.skipped ? "Saqlandi. Variantlar o'zgargani uchun ballar qayta hisoblanmadi." : r.regraded ? `Saqlandi. ${r.regraded} ta test bali yangilandi.` : 'Saqlandi', 'success');
       onDone();
     } catch (e) {
       toast(e.message, 'error');
