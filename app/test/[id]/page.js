@@ -42,6 +42,7 @@ export default function TestPage({ params }) {
   const [left, setLeft] = useState(null);
   const [confirm, setConfirm] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const [warned, setWarned] = useState(false);
   const dirty = useRef({}); // saqlanmagan javoblar
   const offset = useRef(0); // server va qurilma vaqti farqi
   const finishedRef = useRef(false);
@@ -122,16 +123,25 @@ export default function TestPage({ params }) {
     return () => clearInterval(t);
   }, [test, finish]);
 
-  // Boshqa oynaga o'tishni qayd etish
+  // Oynadan chiqish: 1-marta ogohlantirish, 2-marta test yopiladi
   useEffect(() => {
-    const h = () => {
+    if (!test) return;
+    const h = async () => {
       if (document.visibilityState !== 'hidden' || finishedRef.current) return;
-      api(`/api/test/${params.id}/blur`, { method: 'POST' }).catch(() => {});
-      toast("Boshqa oynaga o'tganingiz qayd etildi", 'error');
+      const answers = Object.entries({ ...answersRef.current, ...dirty.current }).map(([item_id, answer]) => ({ item_id, answer }));
+      try {
+        const res = await fetch(`/api/test/${params.id}/blur`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers }) });
+        if (!res.ok) return;
+        const { closed } = await res.json();
+        if (closed) {
+          finishedRef.current = true;
+          router.replace(`/dashboard/result/${params.id}`);
+        } else setWarned(true);
+      } catch {}
     };
     document.addEventListener('visibilitychange', h);
     return () => document.removeEventListener('visibilitychange', h);
-  }, [params.id]);
+  }, [test, params.id, router]);
 
   // Sahifani tark etishdan oldin ogohlantirish
   useEffect(() => {
@@ -279,6 +289,16 @@ export default function TestPage({ params }) {
           )}
         </div>
       </div>
+
+      {warned && (
+        <div role="alertdialog" aria-modal="true" className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/70 p-4">
+          <div className="card max-w-sm space-y-3 p-6 text-center">
+            <p className="text-lg font-extrabold text-rose-600">Ogohlantirish!</p>
+            <p className="text-sm text-slate-700">Siz test oynasidan chiqdingiz. Yana bir marta chiqsangiz, test yopiladi.</p>
+            <button className="btn btn-primary" onClick={() => setWarned(false)}>Tushundim</button>
+          </div>
+        </div>
+      )}
 
       <ConfirmModal
         open={confirm}
