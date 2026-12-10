@@ -78,6 +78,7 @@ const ADMIN_LINKS = [
   { href: '/admin/subjects', label: "Fan va yo'nalishlar", short: 'Fanlar', icon: 'layers' },
   { href: '/admin/certificates', label: 'Sertifikatlar', short: 'Sertifikat', icon: 'award' },
   { href: '/admin/appeals', label: "E'tirozlar", short: "E'tiroz", icon: 'alert' },
+  { href: '/admin/analytics', label: 'Statistika', short: 'Statistika', icon: 'trend' },
 ];
 
 export function AdminShell({ children }) {
