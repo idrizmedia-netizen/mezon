@@ -24,6 +24,7 @@ export function StudentShell({ name, children }) {
   const links = [
     { href: '/dashboard', label: 'Bosh sahifa', icon: 'home' },
     { href: '/dashboard/certificates', label: 'Sertifikatlar', icon: 'award' },
+    { href: '/aloqa', label: 'Aloqa', icon: 'phone' },
   ];
   return (
     <div className="min-h-dvh">
@@ -54,7 +55,7 @@ export function StudentShell({ name, children }) {
 
       {/* Mobil pastki navigatsiya */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur sm:hidden safe-bottom">
-        <div className="mx-auto grid max-w-md grid-cols-2">
+        <div className="mx-auto grid max-w-md grid-cols-3">
           {links.map((l) => (
             <Link
               key={l.href}
@@ -80,6 +81,7 @@ const ADMIN_LINKS = [
   { href: '/admin/certificates', label: 'Sertifikatlar', short: 'Sertifikat', icon: 'award' },
   { href: '/admin/appeals', label: "E'tirozlar", short: "E'tiroz", icon: 'alert' },
   { href: '/admin/analytics', label: 'Statistika', short: 'Statistika', icon: 'trend' },
+  { href: '/admin/contact', label: 'Aloqa', short: 'Aloqa', icon: 'phone' },
 ];
 
 export function AdminShell({ children }) {
@@ -166,6 +168,7 @@ export function SchoolShell({ name, children }) {
           <Link href="/school"><Logo size={34} /></Link>
           <div className="flex items-center gap-2">
             <InstallButton className="btn-sm hidden md:inline-flex" />
+            <Link href="/aloqa" className="btn btn-ghost btn-sm"><Icon name="phone" size={16} /> <span className="hidden sm:inline">Aloqa</span></Link>
             <div className="hidden text-right sm:block">
               <p className="max-w-[220px] truncate text-sm font-bold text-slate-800">{name}</p>
               <p className="text-[11px] text-slate-400">Maktab paneli</p>
