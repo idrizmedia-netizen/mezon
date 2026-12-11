@@ -13,7 +13,11 @@ export const GET = route(async (req) => {
   if (['pending', 'approved', 'rejected'].includes(status)) q = q.eq('status', status);
   const { data, error } = await q;
   sbCheck({ error });
-  return ok({ certificates: data });
+  // Fan nomi bo'yicha turlari (asosiy / majburiy) — ball hisobi uchun
+  const { data: subs } = await db().from('subjects').select('name,kind');
+  const kinds = {};
+  for (const s of subs || []) (kinds[s.name.trim().toLowerCase()] ||= []).push(s.kind);
+  return ok({ certificates: data, kinds });
 }, 'admin');
 
 export const PATCH = route(async (req) => {
