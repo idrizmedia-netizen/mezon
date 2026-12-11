@@ -100,7 +100,7 @@ export default function LoginPage() {
           <Suspense fallback={<div className="py-10 text-center"><Spinner /></div>}>
             <LoginForm />
           </Suspense>
-          <p className="mt-6 text-center text-xs text-slate-400">Login-parolni unutgan bo'lsangiz, administratorga murojaat qiling.</p>
+          <p className="mt-6 text-center text-xs text-slate-400">Login-parolni unutgan bo'lsangiz, administratorga murojaat qiling. <Link href="/aloqa" className="font-semibold text-indigo-600 hover:underline">Aloqa</Link></p>
         </div>
       </div>
     </div>
