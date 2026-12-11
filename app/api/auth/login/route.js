@@ -53,6 +53,23 @@ export async function POST(req) {
       return attachSession(res, { role: 'admin', email: ADMIN_EMAIL });
     }
 
+    // ---- Maktab admini ----
+    const { data: school } = await db()
+      .from('schools')
+      .select('id,name,password_hash,active')
+      .eq('login', login)
+      .maybeSingle();
+    if (school) {
+      const okPass = school.active && (await bcrypt.compare(password, school.password_hash));
+      if (!okPass) {
+        addFail(key);
+        await sleep(500);
+        return fail('Login yoki parol noto\'g\'ri', 401);
+      }
+      const res = NextResponse.json({ role: 'school', redirect: '/school' });
+      return attachSession(res, { role: 'school', schid: school.id, name: school.name });
+    }
+
     // ---- O'quvchi ----
     const { data: student } = await db()
       .from('students')
