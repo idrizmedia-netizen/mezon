@@ -1,5 +1,5 @@
 import { db, fetchAll } from '@/lib/supabase';
-import { optionOrder } from '@/lib/optorder';
+import { orderFor, applyOrder } from '@/lib/optorder';
 import { route, ok, must, sbCheck } from '@/lib/route';
 import { finishAttempt } from '@/lib/scoring';
 
@@ -17,7 +17,7 @@ export const GET = route(async (req, { params }, session) => {
   if (attempt.status === 'finished') return ok({ status: 'finished' });
 
   const items = await fetchAll(() =>
-    sb.from('attempt_items').select('id,position,slot,question_id,answer').eq('attempt_id', attempt.id).order('position')
+    sb.from('attempt_items').select('id,position,slot,question_id,answer,opt_order').eq('attempt_id', attempt.id).order('position')
   );
   const qids = items.map((i) => i.question_id).filter(Boolean);
   const { data: qs, error } = await sb.from('questions').select('id,text,images,options').in('id', qids);
@@ -47,7 +47,7 @@ export const GET = route(async (req, { params }, session) => {
         slot: i.slot,
         text: q?.text || '',
         images: q?.images || [],
-        options: (attempt.plan[0]?.shuffled ? optionOrder(i.id, q?.options.length || 0).map((k) => q.options[k]) : q?.options || []).map((o) => ({ text: o.text, image: o.image || null })),
+        options: (q ? applyOrder(q.options, orderFor(attempt, i, q.options.length)) : []).map((o) => ({ text: o.text, image: o.image || null })),
         answer: i.answer,
       };
     }),
