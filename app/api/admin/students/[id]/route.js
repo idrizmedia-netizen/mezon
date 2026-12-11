@@ -2,14 +2,18 @@ import bcrypt from 'bcryptjs';
 import { db } from '@/lib/supabase';
 import { route, readJson, ok, must, sbCheck } from '@/lib/route';
 import { genPassword } from '@/lib/util';
+import { assertStudentAccess } from '@/lib/scope';
 
 export const dynamic = 'force-dynamic';
 
-export const GET = route(async (req, { params }) => {
+const clean = (v) => String(v ?? '').trim().slice(0, 20);
+
+export const GET = route(async (req, { params }, session) => {
+  await assertStudentAccess(params.id, session);
   const sb = db();
   const { data: student } = await sb
     .from('students')
-    .select('id,full_name,login,phone,school,grade,allowed,max_attempts,active,created_at')
+    .select('id,full_name,login,phone,school,school_id,grade,allowed,max_attempts,active,created_at')
     .eq('id', params.id)
     .maybeSingle();
   must(student, 404, 'O\'quvchi topilmadi');
@@ -57,17 +61,27 @@ export const GET = route(async (req, { params }) => {
     certificates: certs.data,
     subjects: Object.values(subj).map((s) => ({ ...s, accuracy: Math.round((s.correct / s.asked) * 100) })),
   });
-}, 'admin');
+}, ['admin', 'school']);
 
-export const PATCH = route(async (req, { params }) => {
+export const PATCH = route(async (req, { params }, session) => {
+  await assertStudentAccess(params.id, session);
   const body = await readJson(req);
   const patch = {};
   if (typeof body.allowed === 'boolean') patch.allowed = body.allowed;
   if (typeof body.active === 'boolean') patch.active = body.active;
   if (body.max_attempts !== undefined) patch.max_attempts = Math.min(50, Math.max(1, parseInt(body.max_attempts, 10) || 1));
+  if (clean(body.grade)) patch.grade = clean(body.grade).toUpperCase();
   if (typeof body.full_name === 'string' && body.full_name.trim()) patch.full_name = body.full_name.trim().slice(0, 120);
   if (typeof body.phone === 'string') patch.phone = body.phone.trim().slice(0, 30) || null;
   if (typeof body.school === 'string') patch.school = body.school.trim().slice(0, 120) || null;
+
+  // Qayta urinishga ruxsat: urinishlar soniga +N qo'shiladi va testga ruxsat yoqiladi
+  const add = parseInt(body.add_attempts, 10);
+  if (Number.isInteger(add) && add > 0) {
+    const { data: cur } = await db().from('students').select('max_attempts').eq('id', params.id).single();
+    patch.max_attempts = Math.min(50, (cur?.max_attempts || 0) + Math.min(10, add));
+    patch.allowed = true;
+  }
 
   let newPassword = null;
   if (body.reset_password) {
@@ -79,10 +93,11 @@ export const PATCH = route(async (req, { params }) => {
   const { error } = await db().from('students').update(patch).eq('id', params.id);
   sbCheck({ error });
   return ok({ ok: true, password: newPassword });
-}, 'admin');
+}, ['admin', 'school']);
 
-export const DELETE = route(async (req, { params }) => {
+export const DELETE = route(async (req, { params }, session) => {
+  await assertStudentAccess(params.id, session);
   const { error } = await db().from('students').delete().eq('id', params.id);
   sbCheck({ error });
   return ok({ ok: true });
-}, 'admin');
+}, ['admin', 'school']);
