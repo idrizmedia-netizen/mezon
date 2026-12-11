@@ -75,12 +75,19 @@ export const PATCH = route(async (req, { params }, session) => {
   if (typeof body.phone === 'string') patch.phone = body.phone.trim().slice(0, 30) || null;
   if (typeof body.school === 'string') patch.school = body.school.trim().slice(0, 120) || null;
 
-  // Qayta urinishga ruxsat: urinishlar soniga +N qo'shiladi va testga ruxsat yoqiladi
+  // Urinishlarni o'zgartirish: +N (qayta urinish, ruxsat ham yoqiladi) yoki -N (kamaytirish).
+  // Kamaytirganda umumiy limit ishlatilgan urinishlardan kam bo'lmaydi.
   const add = parseInt(body.add_attempts, 10);
-  if (Number.isInteger(add) && add > 0) {
+  if (Number.isInteger(add) && add !== 0) {
+    const n = Math.max(-10, Math.min(10, add));
     const { data: cur } = await db().from('students').select('max_attempts').eq('id', params.id).single();
-    patch.max_attempts = Math.min(50, (cur?.max_attempts || 0) + Math.min(10, add));
-    patch.allowed = true;
+    if (n > 0) {
+      patch.max_attempts = Math.min(50, (cur?.max_attempts || 0) + n);
+      patch.allowed = true;
+    } else {
+      const { count } = await db().from('attempts').select('id', { count: 'exact', head: true }).eq('student_id', params.id);
+      patch.max_attempts = Math.max(1, count || 0, (cur?.max_attempts || 0) + n);
+    }
   }
 
   let newPassword = null;
