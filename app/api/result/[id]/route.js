@@ -1,5 +1,5 @@
 import { db, fetchAll, getSettings } from '@/lib/supabase';
-import { optionOrder } from '@/lib/optorder';
+import { orderFor, applyOrder } from '@/lib/optorder';
 import { route, ok, must, sbCheck } from '@/lib/route';
 import { finishAttempt } from '@/lib/scoring';
 
@@ -20,7 +20,7 @@ export const GET = route(async (req, { params }, session) => {
   const { data: me } = await sb.from('students').select('grade').eq('id', session.sid).maybeSingle();
   const show_review = settings.show_review || settings.review_classes.includes(me?.grade);
   const items = !show_review ? [] : await fetchAll(() =>
-    sb.from('attempt_items').select('id,position,slot,question_id,correct,topic,answer').eq('attempt_id', attempt.id).order('position')
+    sb.from('attempt_items').select('id,position,slot,question_id,correct,topic,answer,opt_order').eq('attempt_id', attempt.id).order('position')
   );
   const qids = items.map((i) => i.question_id).filter(Boolean);
   let qmap = {};
@@ -49,7 +49,7 @@ export const GET = route(async (req, { params }, session) => {
         deleted: !q,
         text: q?.text || '',
         images: q?.images || [],
-        options: (attempt.plan[0]?.shuffled ? optionOrder(i.id, q?.options.length || 0).map((k) => q.options[k]) : q?.options || []).map((o) => ({ text: o.text, image: o.image || null })),
+        options: (q ? applyOrder(q.options, orderFor(attempt, i, q.options.length)) : []).map((o) => ({ text: o.text, image: o.image || null })),
         explanation: q?.explanation || null,
         topic: i.topic,
         answer: i.answer,
