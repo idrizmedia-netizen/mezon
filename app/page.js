@@ -20,6 +20,7 @@ export default function Home() {
         <Logo size={38} />
         <div className="flex items-center gap-2">
           <InstallButton className="btn-sm hidden sm:inline-flex" />
+          <Link href="/aloqa" className="btn btn-ghost btn-sm">Aloqa</Link>
           <Link href="/login" className="btn btn-primary btn-sm sm:!px-5 sm:!py-2.5 sm:!text-sm">Kirish</Link>
         </div>
       </header>
