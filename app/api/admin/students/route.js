@@ -184,16 +184,23 @@ export const PATCH = route(async (req, ctx, session) => {
   sbCheck({ error: ownErr });
   must(own.length > 0, 404, 'O\'quvchilar topilmadi');
 
-  // Qayta urinishga ruxsat: urinishlar soniga +N qo'shiladi va testga ruxsat yoqiladi
+  // Urinishlarni o'zgartirish: +N (qayta urinish, ruxsat ham yoqiladi) yoki -N (kamaytirish).
+  // Kamaytirganda umumiy limit o'quvchi allaqachon ishlatgan urinishlardan kam bo'lmaydi.
   const add = parseInt(body.add_attempts, 10);
-  if (Number.isInteger(add) && add > 0) {
-    const n = Math.min(10, add);
+  if (Number.isInteger(add) && add !== 0) {
+    const n = Math.max(-10, Math.min(10, add));
+    const used = {};
+    if (n < 0) {
+      const att = await fetchAll(() => sb.from('attempts').select('id,student_id').in('student_id', own.map((r) => r.id)).order('id'));
+      for (const a of att) used[a.student_id] = (used[a.student_id] || 0) + 1;
+    }
     await Promise.all(
       own.map(async (r) => {
-        const { error } = await sb
-          .from('students')
-          .update({ max_attempts: Math.min(50, (r.max_attempts || 0) + n), allowed: true })
-          .eq('id', r.id);
+        const upd =
+          n > 0
+            ? { max_attempts: Math.min(50, (r.max_attempts || 0) + n), allowed: true }
+            : { max_attempts: Math.max(1, used[r.id] || 0, (r.max_attempts || 0) + n) };
+        const { error } = await sb.from('students').update(upd).eq('id', r.id);
         sbCheck({ error });
       })
     );
