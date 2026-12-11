@@ -23,7 +23,7 @@ function LoginForm() {
     try {
       const r = await api('/api/auth/login', { method: 'POST', body: { login, password } });
       const next = sp.get('next');
-      const safeNext = next && next.startsWith('/') && !next.startsWith('//') && (r.role === 'admin' ? next.startsWith('/admin') : !next.startsWith('/admin')) ? next : null;
+      const safeNext = next && next.startsWith('/') && !next.startsWith('//') && (r.role === 'admin' ? next.startsWith('/admin') : r.role === 'school' ? next.startsWith('/school') : !next.startsWith('/admin') && !next.startsWith('/school')) ? next : null;
       window.location.href = safeNext || r.redirect;
     } catch (err) {
       setError(err.message);
