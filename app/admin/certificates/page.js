@@ -5,6 +5,14 @@ import { Badge, Empty, ErrorBox, Modal, PageHeader, PageLoader } from '@/compone
 import { toast } from '@/components/Toaster';
 import { api, fmtDate, useFetch } from '@/lib/client';
 
+// Blok bo'yicha maksimal ballar (DTM): 30 × 3.1, 30 × 2.1, 10 × 1.1
+const BLOCKS = [
+  { key: 'a1', label: '1-asosiy fan', max: 93 },
+  { key: 'a2', label: '2-asosiy fan', max: 63 },
+  { key: 'm', label: 'Majburiy fan', max: 11 },
+];
+const r1 = (n) => Math.round(n * 10) / 10;
+
 const TABS = [['pending', 'Kutilmoqda'], ['approved', 'Tasdiqlangan'], ['rejected', 'Rad etilgan']];
 
 export default function AdminCertificates() {
@@ -13,10 +21,19 @@ export default function AdminCertificates() {
   const [review, setReview] = useState(null);
   const [percent, setPercent] = useState('');
   const [note, setNote] = useState('');
+  const [block, setBlock] = useState('a1');
+  const [ptxt, setPtxt] = useState(null); // ball maydonida yozilayotgan matn
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (review) { setPercent(String(review.percent)); setNote(review.note || ''); }
+    if (review) {
+      setPtxt(null);
+      setPercent(String(review.percent));
+      setNote(review.note || '');
+      const k = data?.kinds?.[String(review.subject_name).trim().toLowerCase()] || [];
+      setBlock(k.includes('main') ? 'a1' : k.includes('mandatory') ? 'm' : 'a1');
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [review]);
 
   const decide = async (st) => {
@@ -31,6 +48,16 @@ export default function AdminCertificates() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const cur = BLOCKS.find((b) => b.key === block) || BLOCKS[0];
+  const pNum = Math.min(100, Math.max(0, Number(percent) || 0));
+  const points = r1((cur.max * pNum) / 100);
+  // Ballni yozsa — foiz o'zgaradi (saqlanadigan qiymat har doim foiz)
+  const setPoints = (v) => {
+    if (v === '') return setPercent('');
+    const n = Math.min(cur.max, Math.max(0, Number(v) || 0));
+    setPercent(String(Math.round((n / cur.max) * 10000) / 100));
   };
 
   const isPdf = (u) => /\.pdf($|\?)/i.test(u);
@@ -51,7 +78,7 @@ export default function AdminCertificates() {
             <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
               <div className="min-w-0">
                 <p className="font-semibold text-slate-800">{c.students?.full_name || '—'} <span className="font-normal text-slate-400">· {c.students?.login}</span></p>
-                <p className="text-sm text-slate-600">{c.subject_name} — <b>{c.percent}%</b></p>
+                <p className="text-sm text-slate-600">{c.subject_name} — <b>{c.percent}%</b> <span className="text-slate-400">≈ {r1(93 * c.percent / 100).toFixed(1)} / {r1(63 * c.percent / 100).toFixed(1)} / {r1(11 * c.percent / 100).toFixed(1)} ball</span></p>
                 <p className="text-xs text-slate-400">{fmtDate(c.created_at)}{c.note ? ` · ${c.note}` : ''}</p>
               </div>
               <div className="flex items-center gap-2">
@@ -81,9 +108,29 @@ export default function AdminCertificates() {
             </div>
             <div className="space-y-3">
               <p className="text-sm"><b>{review.students?.full_name}</b><br /><span className="text-slate-500">Fan: {review.subject_name}</span></p>
-              <div><label className="label">Tasdiqlanadigan foiz (%)</label><input className="input" type="number" min="0" max="100" step="0.1" value={percent} onChange={(e) => setPercent(e.target.value)} /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="label">Foiz (%)</label><input className="input" type="number" min="0" max="100" step="0.1" value={percent} onChange={(e) => { setPtxt(null); setPercent(e.target.value); }} /></div>
+                <div><label className="label">Ball ({cur.label}, {cur.max} dan)</label><input className="input" type="number" min="0" max={cur.max} step="0.1" value={ptxt ?? (percent === '' ? '' : points)} onChange={(e) => { setPtxt(e.target.value); setPoints(e.target.value); }} onBlur={() => setPtxt(null)} /></div>
+              </div>
+              <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-indigo-800">Bu sertifikat nechta ball beradi</p>
+                <div className="space-y-1.5">
+                  {BLOCKS.map((b) => {
+                    const v = r1((b.max * pNum) / 100);
+                    const active = b.key === block;
+                    return (
+                      <button key={b.key} type="button" onClick={() => setBlock(b.key)} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${active ? 'bg-white shadow ring-1 ring-indigo-300' : 'hover:bg-white/70'}`}>
+                        <span className={active ? 'font-bold text-indigo-900' : 'text-slate-600'}>{b.label}</span>
+                        <span className="font-mono"><b className="text-indigo-700">{v.toFixed(1)}</b> <span className="text-slate-400">/ {b.max}</span></span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-[11px] leading-snug text-slate-500">
+                  Ballni yoki foizni o'zgartiring — ikkinchisi avtomatik hisoblanadi. {pNum >= 100 ? "100% — fandan to'liq ball beriladi va savol chiqmaydi." : "Testda fan balli: test balli va shu sertifikat ballining kattasi."}
+                </p>
+              </div>
               <div><label className="label">Izoh (o'quvchiga ko'rinadi)</label><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ixtiyoriy" /></div>
-              <p className="rounded-lg bg-indigo-50 p-2.5 text-xs text-indigo-900">Foiz fan maksimal ballining ulushi sifatida hisoblanadi. 100% bo'lsa fandan to'liq ball beriladi va savol chiqmaydi.</p>
             </div>
           </div>
         )}
