@@ -1,7 +1,7 @@
 import { db, fetchAll, getSettings } from '@/lib/supabase';
 import { route, readJson, ok, must, sbCheck } from '@/lib/route';
 import crypto from 'crypto';
-import { optionOrder } from '@/lib/optorder';
+import { planOrders } from '@/lib/optorder';
 import { shuffle } from '@/lib/util';
 import { buildPlan, norm } from '@/lib/dtm';
 import { closeExpired, finishAttempt } from '@/lib/scoring';
@@ -9,11 +9,24 @@ import { closeExpired, finishAttempt } from '@/lib/scoring';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
-async function randomQuestionIds(subjectId, n) {
+// Savollarni tanlash: avval o'quvchi hali ko'rmagan savollar, yetmasa — eng kam ko'rilganlari.
+// Tanlangan savollar tartibi har safar tasodifiy aralashtiriladi.
+async function pickQuestionIds(subjectId, n, seen) {
   const rows = await fetchAll(() =>
     db().from('questions').select('id').eq('subject_id', subjectId).eq('active', true).order('id')
   );
-  return shuffle(rows.map((r) => r.id)).slice(0, n);
+  const buckets = new Map(); // necha marta ko'rilgan -> savollar
+  for (const r of rows) {
+    const k = seen.get(r.id) || 0;
+    if (!buckets.has(k)) buckets.set(k, []);
+    buckets.get(k).push(r.id);
+  }
+  const picked = [];
+  for (const k of [...buckets.keys()].sort((a, b) => a - b)) {
+    if (picked.length >= n) break;
+    picked.push(...shuffle(buckets.get(k)).slice(0, n - picked.length));
+  }
+  return shuffle(picked);
 }
 
 export const POST = route(async (req, ctx, session) => {
@@ -89,32 +102,40 @@ export const POST = route(async (req, ctx, session) => {
   const settings = await getSettings();
   const plan = buildPlan({ mandatory, main1: s1, main2: s2, certMap, threshold: settings.cert_full_threshold });
 
+  // ---- O'quvchi avval ko'rgan savollar (qayta urinishda yangilari tushishi uchun) ----
+  const seen = new Map();
+  const prevItems = await fetchAll(() =>
+    sb.from('attempt_items').select('question_id,attempts!inner(student_id)').eq('attempts.student_id', student.id).order('id')
+  );
+  for (const p of prevItems) if (p.question_id) seen.set(p.question_id, (seen.get(p.question_id) || 0) + 1);
+
   // ---- Savollarni tanlash ----
   const items = [];
   let position = 0;
   for (const slot of plan) {
     if (slot.skip) continue;
-    const ids = await randomQuestionIds(slot.subject_id, slot.count);
+    const ids = await pickQuestionIds(slot.subject_id, slot.count, seen);
     if (!ids.length) {
       must(false, 409, `"${slot.name}" fanida hali savollar yuklanmagan. Admin bilan bog'laning.`);
     }
     const { data: qs, error } = await sb.from('questions').select('id,correct,topic,options').in('id', ids);
     sbCheck({ error });
     const qmap = Object.fromEntries(qs.map((q) => [q.id, q]));
-    for (const id of ids) {
-      const q = qmap[id];
-      if (!q) continue;
-      const itemId = crypto.randomUUID();
+    const chosen = ids.map((id) => qmap[id]).filter(Boolean);
+    // To'g'ri javob harflari A/B/C/D bo'yicha teng taqsimlanadi, variantlar aralashtiriladi
+    const orders = planOrders(chosen);
+    chosen.forEach((q, i) => {
       items.push({
-        id: itemId,
+        id: crypto.randomUUID(),
         slot: slot.slot,
         position: position++,
         subject_id: slot.subject_id,
-        question_id: id,
-        correct: optionOrder(itemId, q.options.length).indexOf(q.correct),
+        question_id: q.id,
+        correct: orders[i].correct,
+        opt_order: orders[i].order,
         topic: q.topic,
       });
-    }
+    });
   }
 
   const minutes = Math.max(10, Math.ceil(items.length * settings.minutes_per_question));
