@@ -139,6 +139,7 @@ export default function StudentsManager({ base = '/admin', isAdmin = true }) {
           <span className="mr-auto text-sm font-bold text-indigo-900">{sel.size} ta tanlandi</span>
           <button className="btn btn-primary btn-sm" disabled={bulkBusy} onClick={() => bulk({ allowed: true }, 'Testga ruxsat berildi')}><Icon name="check" size={14} /> Ruxsat berish</button>
           <button className="btn btn-soft btn-sm" disabled={bulkBusy} onClick={() => bulk({ add_attempts: 1 }, "Qayta urinishga ruxsat berildi (+1)")}><Icon name="refresh" size={14} /> Qayta urinish (+1)</button>
+          <button className="btn btn-ghost btn-sm" disabled={bulkBusy} onClick={() => bulk({ add_attempts: -1 }, "Urinish kamaytirildi (−1)")}>Urinishni kamaytirish (−1)</button>
           <button className="btn btn-ghost btn-sm" disabled={bulkBusy} onClick={() => bulk({ allowed: false }, 'Ruxsat olib tashlandi')}><Icon name="lock" size={14} /> Ruxsatni olish</button>
           <input className="input !w-28" value={newCls} onChange={(e) => setNewCls(e.target.value)} placeholder="11-A" aria-label="Yangi sinf" />
           <button className="btn btn-ghost btn-sm" disabled={bulkBusy || !newCls.trim()} onClick={() => bulk({ grade: newCls }, 'Sinf belgilandi')}>Sinfga qo'shish</button>
@@ -181,6 +182,7 @@ export default function StudentsManager({ base = '/admin', isAdmin = true }) {
                     <td className="td"><Toggle checked={s.allowed} label="Testga ruxsat" onChange={(v) => patch([s.id], { allowed: v }, v ? 'Ruxsat berildi' : 'Ruxsat olindi')} /></td>
                     <td className="td text-right">
                       <div className="flex justify-end gap-1">
+                        <button className="btn btn-ghost btn-sm" title="Urinishni kamaytirish (−1)" disabled={s.used >= s.max_attempts} onClick={() => patch([s.id], { add_attempts: -1 }, `${s.full_name}: urinish kamaytirildi`)} aria-label="Urinishni kamaytirish">−1</button>
                         <button className="btn btn-soft btn-sm" title="Qayta urinishga ruxsat (+1)" onClick={() => retake([s.id], `${s.full_name}: qayta urinishga ruxsat berildi`)} aria-label="Qayta urinish"><Icon name="refresh" size={14} /></button>
                         <Link href={href(s.id)} className="btn btn-ghost btn-sm" aria-label="Batafsil"><Icon name="eye" size={14} /></Link>
                         <button className="btn btn-ghost btn-sm text-rose-600" onClick={() => setConfirmDel(s)} aria-label="O'chirish"><Icon name="trash" size={14} /></button>

@@ -85,8 +85,9 @@ export default function StudentDetail({ id, base = '/admin' }) {
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-indigo-50/60 p-3">
-          <span className="mr-auto text-sm text-slate-700">Qolgan urinish: <b>{left}</b>. Qayta topshirish uchun urinish qo'shing — ruxsat ham avtomatik yoqiladi.</span>
+          <span className="mr-auto text-sm text-slate-700">Qolgan urinish: <b>{left}</b>. Urinish qo'shsangiz ruxsat ham avtomatik yoqiladi; kamaytirganda ishlatilgan urinishlardan pastga tushmaydi.</span>
           <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => patch({ add_attempts: 1 }, 'Qayta urinishga ruxsat berildi (+1)')}><Icon name="refresh" size={14} /> Qayta urinish (+1)</button>
+          <button className="btn btn-ghost btn-sm" disabled={busy || left <= 0} onClick={() => patch({ add_attempts: -1 }, 'Urinish kamaytirildi (−1)')}>− Urinishni kamaytirish</button>
           <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => patch({ add_attempts: 3 }, '+3 urinish qo\'shildi')}>+3</button>
         </div>
       </div>
