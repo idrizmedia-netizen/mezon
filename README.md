@@ -35,6 +35,17 @@
 
 > `service_role` kalitni hech qachon GitHub'ga yuklamang va brauzer kodiga qo'shmang. Faqat Vercel muhit o'zgaruvchisida saqlanadi.
 
+> **Yangilanish (1-versiya dan o'tayotganlar uchun):** kodni joylashdan OLDIN Supabase → SQL Editor'da `supabase/update-1.sql` ni bir marta ishga tushiring.
+
+## Yangi imkoniyatlar (1-yangilanish)
+
+- **O'quvchi sahifasi** (jadvaldagi "ko'z" tugmasi): natijalar tarixi, fanlar bo'yicha o'zlashtirish, sertifikatlar, tahrirlash, yangi parol.
+- **Qayta urinishga ruxsat:** jadvaldagi har bir qatorda va ommaviy tanlashda "Qayta urinish (+1)" — urinishlar soniga 1 ta qo'shadi va testga ruxsatni yoqadi.
+- **Sertifikat ballini hisoblash:** admin oynasida sertifikat 1-asosiy (93), 2-asosiy (63) va majburiy (11) fan bloklarida necha ball berishi ko'rinadi; ballni yoki foizni kiritsangiz, ikkinchisi avtomatik hisoblanadi.
+- **PDF hisobot:** rangli diagrammalar (ball taqsimoti, darajalar, fanlar, maktablar) va reyting jadvali.
+- **Variantlar:** har bir testda to'g'ri javob harflari A/B/C/D bo'yicha teng taqsimlanadi, ketma-ket 3 ta bir xil harf kelmaydi; "Hammasi to'g'ri" kabi variantlar oxirida qoladi. Qayta urinishda avval ko'rilmagan savollar tanlanadi.
+- **Maktablar:** admin "Maktablar" bo'limida maktab qo'shadi (login/parol beriladi). Maktab admini `/login` orqali kirib, faqat o'z o'quvchilarini qo'shadi, ruxsat/qayta urinish beradi, Excel/PDF hisobot oladi.
+
 ## 2. GitHub'ga yuklash
 
 ```bash

@@ -12,8 +12,14 @@ export async function middleware(req) {
       ? NextResponse.json({ error: 'Kirish talab qilinadi' }, { status: 401 })
       : NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(pathname)}`, req.url));
 
-  if (pathname.startsWith('/admin') || pathname.startsWith('/api/admin')) {
-    if (session?.role !== 'admin') return deny();
+  // Maktab adminlari faqat o'z o'quvchilari bilan ishlaydi (API'da ham qo'shimcha tekshiriladi)
+  const schoolApi = pathname === '/api/admin/students' || pathname.startsWith('/api/admin/students/');
+
+  if (pathname.startsWith('/school')) {
+    if (session?.role !== 'school') return deny();
+  } else if (pathname.startsWith('/admin') || pathname.startsWith('/api/admin')) {
+    const okRole = session?.role === 'admin' || (schoolApi && session?.role === 'school');
+    if (!okRole) return deny();
   } else if (
     pathname.startsWith('/dashboard') ||
     pathname.startsWith('/test') ||
@@ -22,16 +28,16 @@ export async function middleware(req) {
     pathname.startsWith('/api/result')
   ) {
     if (!session) return deny();
-    if (session.role === 'admin' && !isApi) return NextResponse.redirect(new URL('/admin', req.url));
+    if (session.role !== 'student' && !isApi) return NextResponse.redirect(new URL(session.role === 'school' ? '/school' : '/admin', req.url));
   } else if (pathname.startsWith('/api/upload')) {
     if (!session) return deny();
   } else if (pathname === '/login' && session) {
-    return NextResponse.redirect(new URL(session.role === 'admin' ? '/admin' : '/dashboard', req.url));
+    return NextResponse.redirect(new URL(session.role === 'admin' ? '/admin' : session.role === 'school' ? '/school' : '/dashboard', req.url));
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/dashboard/:path*', '/test/:path*', '/login', '/api/:path*'],
+  matcher: ['/admin/:path*', '/school/:path*', '/dashboard/:path*', '/test/:path*', '/login', '/api/:path*'],
 };
