@@ -74,6 +74,7 @@ export function StudentShell({ name, children }) {
 const ADMIN_LINKS = [
   { href: '/admin', label: 'Boshqaruv paneli', short: 'Panel', icon: 'grid' },
   { href: '/admin/students', label: "O'quvchilar", short: "O'quvchilar", icon: 'users' },
+  { href: '/admin/schools', label: 'Maktablar', short: 'Maktablar', icon: 'home' },
   { href: '/admin/questions', label: 'Savollar bazasi', short: 'Savollar', icon: 'file' },
   { href: '/admin/subjects', label: "Fan va yo'nalishlar", short: 'Fanlar', icon: 'layers' },
   { href: '/admin/certificates', label: 'Sertifikatlar', short: 'Sertifikat', icon: 'award' },
@@ -151,6 +152,31 @@ export function AdminShell({ children }) {
       )}
 
       <main className="min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Maktab admini
+export function SchoolShell({ name, children }) {
+  const router = useRouter();
+  return (
+    <div className="min-h-dvh">
+      <header className="no-print sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+          <Link href="/school"><Logo size={34} /></Link>
+          <div className="flex items-center gap-2">
+            <InstallButton className="btn-sm hidden md:inline-flex" />
+            <div className="hidden text-right sm:block">
+              <p className="max-w-[220px] truncate text-sm font-bold text-slate-800">{name}</p>
+              <p className="text-[11px] text-slate-400">Maktab paneli</p>
+            </div>
+            <button onClick={() => logout(router)} className="btn btn-ghost btn-sm" aria-label="Chiqish">
+              <Icon name="logout" size={16} /> <span className="hidden sm:inline">Chiqish</span>
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-6xl px-4 py-5 pb-10">{children}</main>
     </div>
   );
 }
