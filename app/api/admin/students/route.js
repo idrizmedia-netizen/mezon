@@ -2,22 +2,28 @@ import bcrypt from 'bcryptjs';
 import { db, fetchAll } from '@/lib/supabase';
 import { route, readJson, ok, must, sbCheck, HttpError } from '@/lib/route';
 import { genLogin, genPassword } from '@/lib/util';
+import { isSchool, scopeStudents } from '@/lib/scope';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const clean = (s, n) => String(s ?? '').trim().slice(0, n);
 
-export const GET = route(async () => {
+export const GET = route(async (req, ctx, session) => {
   const sb = db();
   const students = await fetchAll(() =>
-    sb.from('students').select('id,full_name,login,phone,school,grade,allowed,max_attempts,active,created_at').order('created_at', { ascending: false })
+    scopeStudents(
+      sb.from('students').select('id,full_name,login,phone,school,school_id,grade,allowed,max_attempts,active,created_at'),
+      session
+    ).order('created_at', { ascending: false }).order('id')
   );
-  const attempts = await fetchAll(() =>
-    sb.from('attempts').select('id,student_id,status,total_tenths,finished_at').order('id')
-  );
+  const mine = new Set(students.map((s) => s.id));
+  const attempts = (
+    await fetchAll(() => sb.from('attempts').select('id,student_id,status,total_tenths,finished_at,result').order('id'))
+  ).filter((a) => mine.has(a.student_id));
 
   const stat = {};
+  const subj = {};
   for (const a of attempts) {
     const s = (stat[a.student_id] = stat[a.student_id] || { used: 0, finished: 0, best: null, last: null, lastAt: null, sum: 0 });
     s.used += 1;
@@ -29,19 +35,36 @@ export const GET = route(async () => {
         s.lastAt = a.finished_at;
         s.last = a.total_tenths;
       }
+      for (const sl of a.result?.slots || []) {
+        if (sl.skip || !sl.asked) continue;
+        const k = `${sl.name}|${sl.kind}`;
+        const x = (subj[k] = subj[k] || { name: sl.name, kind: sl.kind, asked: 0, correct: 0 });
+        x.asked += sl.asked;
+        x.correct += sl.correct;
+      }
     }
   }
 
+  let schools = [];
+  if (!isSchool(session)) {
+    const { data } = await sb.from('schools').select('id,name').order('name');
+    schools = data || [];
+  }
+
   return ok({
+    schools,
+    subjects: Object.values(subj)
+      .map((x) => ({ ...x, accuracy: Math.round((x.correct / x.asked) * 100) }))
+      .sort((a, b) => b.accuracy - a.accuracy),
     students: students.map((s) => {
       const st = stat[s.id] || { used: 0, finished: 0, best: null, last: null, sum: 0 };
       return { ...s, used: st.used, finished: st.finished, best: st.best, last: st.last, avg: st.finished ? Math.round(st.sum / st.finished) : null };
     }),
   });
-}, 'admin');
+}, ['admin', 'school']);
 
 // Yangi o'quvchilar yaratish (bittalab yoki ko'plab)
-export const POST = route(async (req) => {
+export const POST = route(async (req, ctx, session) => {
   const body = await readJson(req);
   const list = Array.isArray(body.students) ? body.students : [];
   must(list.length > 0, 400, 'O\'quvchilar ro\'yxati bo\'sh');
@@ -51,6 +74,20 @@ export const POST = route(async (req) => {
   const allowed = !!body.allowed;
   const sb = db();
 
+  // Maktab: o'quvchilar avtomatik shu maktabga biriktiriladi
+  let schoolId = null;
+  let schoolName = null;
+  if (isSchool(session)) {
+    schoolId = session.schid;
+  } else if (body.school_id) {
+    schoolId = parseInt(body.school_id, 10) || null;
+  }
+  if (schoolId) {
+    const { data: sc } = await sb.from('schools').select('id,name').eq('id', schoolId).maybeSingle();
+    must(sc, 400, 'Maktab topilmadi');
+    schoolName = sc.name;
+  }
+
   // Loginlarni noyob qilish
   const used = new Set();
   const prepared = list.map((s) => {
@@ -59,7 +96,7 @@ export const POST = route(async (req) => {
     return {
       full_name,
       phone: clean(s.phone, 30) || null,
-      school: clean(s.school, 120) || null,
+      school: schoolName || clean(s.school, 120) || null,
       grade: clean(s.grade, 20).toUpperCase() || '11',
       customLogin: clean(s.login, 40).toLowerCase() || null,
       customPassword: clean(s.password, 60) || null,
@@ -88,8 +125,11 @@ export const POST = route(async (req) => {
 
   // Bazadagi mavjud loginlar bilan to'qnashuv
   for (let attempt = 0; attempt < 6; attempt++) {
-    const { data: exist } = await sb.from('students').select('login').in('login', [...used]);
-    const taken = new Set((exist || []).map((e) => e.login));
+    const [{ data: exist }, { data: existSch }] = await Promise.all([
+      sb.from('students').select('login').in('login', [...used]),
+      sb.from('schools').select('login').in('login', [...used]),
+    ]);
+    const taken = new Set([...(exist || []), ...(existSch || [])].map((e) => e.login));
     if (!taken.size) break;
     for (const p of prepared) {
       if (!taken.has(p.login)) continue;
@@ -112,6 +152,7 @@ export const POST = route(async (req) => {
       password,
       phone: p.phone,
       school: p.school,
+      school_id: schoolId,
       grade: p.grade,
       password_hash: await bcrypt.hash(password, 9),
       allowed,
@@ -129,20 +170,43 @@ export const POST = route(async (req) => {
   return ok({
     created: rows.map((r) => ({ id: idByLogin[r.login], full_name: r.full_name, login: r.login, password: r.password })),
   });
-}, 'admin');
+}, ['admin', 'school']);
 
-// Ommaviy o'zgartirish: ruxsat berish/olish, urinishlar soni, faollik
-export const PATCH = route(async (req) => {
+// Ommaviy o'zgartirish: ruxsat berish/olish, urinishlar soni, faollik, qayta urinish
+export const PATCH = route(async (req, ctx, session) => {
   const body = await readJson(req);
   const ids = Array.isArray(body.ids) ? body.ids.filter((x) => typeof x === 'string').slice(0, 1000) : [];
   must(ids.length > 0, 400, 'O\'quvchilar tanlanmagan');
+  const sb = db();
+
+  // Faqat ruxsat etilgan o'quvchilar (maktab admini uchun — o'z maktabi)
+  const { data: own, error: ownErr } = await scopeStudents(sb.from('students').select('id,max_attempts'), session).in('id', ids);
+  sbCheck({ error: ownErr });
+  must(own.length > 0, 404, 'O\'quvchilar topilmadi');
+
+  // Qayta urinishga ruxsat: urinishlar soniga +N qo'shiladi va testga ruxsat yoqiladi
+  const add = parseInt(body.add_attempts, 10);
+  if (Number.isInteger(add) && add > 0) {
+    const n = Math.min(10, add);
+    await Promise.all(
+      own.map(async (r) => {
+        const { error } = await sb
+          .from('students')
+          .update({ max_attempts: Math.min(50, (r.max_attempts || 0) + n), allowed: true })
+          .eq('id', r.id);
+        sbCheck({ error });
+      })
+    );
+    return ok({ updated: own.length });
+  }
+
   const patch = {};
   if (typeof body.allowed === 'boolean') patch.allowed = body.allowed;
   if (typeof body.active === 'boolean') patch.active = body.active;
   if (body.max_attempts !== undefined) patch.max_attempts = Math.min(50, Math.max(1, parseInt(body.max_attempts, 10) || 1));
   if (clean(body.grade, 20)) patch.grade = clean(body.grade, 20).toUpperCase();
   must(Object.keys(patch).length > 0, 400, 'O\'zgartirish ko\'rsatilmagan');
-  const { error } = await db().from('students').update(patch).in('id', ids);
+  const { error } = await sb.from('students').update(patch).in('id', own.map((r) => r.id));
   sbCheck({ error });
-  return ok({ updated: ids.length });
-}, 'admin');
+  return ok({ updated: own.length });
+}, ['admin', 'school']);
