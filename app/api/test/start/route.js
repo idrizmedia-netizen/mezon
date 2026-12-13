@@ -3,23 +3,33 @@ import { route, readJson, ok, must, sbCheck } from '@/lib/route';
 import crypto from 'crypto';
 import { planOrders } from '@/lib/optorder';
 import { shuffle } from '@/lib/util';
+import { questionSig } from '@/lib/qsig';
 import { buildPlan, norm } from '@/lib/dtm';
 import { closeExpired, finishAttempt } from '@/lib/scoring';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
-// Savollarni tanlash: avval o'quvchi hali ko'rmagan savollar, yetmasa — eng kam ko'rilganlari.
-// Tanlangan savollar tartibi har safar tasodifiy aralashtiriladi.
+// Savollarni tanlash:
+//  1) bir xil (dublikat) savollar bitta deb olinadi — o'quvchiga bir savol ikki marta tushmaydi;
+//  2) avval o'quvchi hali ko'rmagan savollar, yetmasa — eng kam ko'rilganlari;
+//  3) tanlangan savollar tartibi har safar tasodifiy aralashtiriladi.
 async function pickQuestionIds(subjectId, n, seen) {
   const rows = await fetchAll(() =>
-    db().from('questions').select('id').eq('subject_id', subjectId).eq('active', true).order('id')
+    db().from('questions').select('id,text,images,options').eq('subject_id', subjectId).eq('active', true).order('id')
   );
-  const buckets = new Map(); // necha marta ko'rilgan -> savollar
+  const groups = new Map(); // barmoq izi -> { ids: [...], seen: eng ko'p ko'rilgan soni }
   for (const r of rows) {
-    const k = seen.get(r.id) || 0;
-    if (!buckets.has(k)) buckets.set(k, []);
-    buckets.get(k).push(r.id);
+    const sig = questionSig(r);
+    const g = groups.get(sig) || { ids: [], seen: 0 };
+    g.ids.push(r.id);
+    g.seen = Math.max(g.seen, seen.get(r.id) || 0);
+    groups.set(sig, g);
+  }
+  const buckets = new Map(); // necha marta ko'rilgan -> savollar (har guruhdan bittadan)
+  for (const g of groups.values()) {
+    if (!buckets.has(g.seen)) buckets.set(g.seen, []);
+    buckets.get(g.seen).push(g.ids[Math.floor(Math.random() * g.ids.length)]);
   }
   const picked = [];
   for (const k of [...buckets.keys()].sort((a, b) => a - b)) {
