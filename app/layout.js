@@ -23,6 +23,9 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="uz">
+      <head>
+        {process.env.NEXT_PUBLIC_SUPABASE_URL && <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="" />}
+      </head>
       <body>
         {children}
         <Toaster />
