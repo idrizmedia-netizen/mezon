@@ -69,6 +69,34 @@ export default function TestPage({ params }) {
     load();
   }, [load]);
 
+  // Rasmlarni oldindan yuklab olamiz: joriy savoldan boshlab, keyingilari, so'ng qolganlari.
+  // Shunda savolga o'tganda rasm darrov ko'rinadi.
+  useEffect(() => {
+    if (!test) return;
+    const urls = [];
+    test.items.forEach((it, idx) => {
+      const order = (idx - cur + test.items.length) % test.items.length; // joriy -> keyingilar
+      [...(it.images || []), ...it.options.map((o) => o.image).filter(Boolean)].forEach((u) => urls.push([order, u]));
+    });
+    urls.sort((a, b) => a[0] - b[0]);
+    const seen = new Set();
+    const keep = [];
+    let i = 0;
+    const next = () => {
+      while (i < urls.length && seen.has(urls[i][1])) i += 1;
+      if (i >= urls.length) return;
+      const u = urls[i++][1];
+      seen.add(u);
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = img.onerror = () => setTimeout(next, 0);
+      img.src = u;
+      keep.push(img);
+    };
+    next(); next(); next(); // 3 ta parallel oqim
+    return () => { i = urls.length; };
+  }, [test, cur]);
+
   const flush = useCallback(async () => {
     const entries = Object.entries(dirty.current);
     if (!entries.length) return true;
@@ -212,7 +240,7 @@ export default function TestPage({ params }) {
           <RichText text={item.text} className="space-y-1 text-base font-medium leading-relaxed text-slate-900 sm:text-lg" />
           {item.images.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-3">
-              {item.images.map((u) => <QImage key={u} src={u} className="max-h-72 max-w-full sm:max-h-96" />)}
+              {item.images.map((u) => <QImage key={u} src={u} eager className="max-h-72 max-w-full sm:max-h-96" />)}
             </div>
           )}
 
@@ -228,7 +256,7 @@ export default function TestPage({ params }) {
                     <span className={`mt-px grid h-7 w-7 shrink-0 place-items-center rounded-lg text-sm font-extrabold ${on ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{LETTERS[i]}</span>
                     <span className="min-w-0 flex-1 pt-0.5 text-sm sm:text-base">
                       <RichText text={o.text} />
-                      {o.image && <QImage src={o.image} className="mt-2 max-h-40" />}
+                      {o.image && <QImage src={o.image} eager className="mt-2 max-h-40" />}
                     </span>
                   </button>
                 </li>
