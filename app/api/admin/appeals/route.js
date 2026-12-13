@@ -1,5 +1,6 @@
 import { db } from '@/lib/supabase';
 import { route, readJson, ok, must, sbCheck } from '@/lib/route';
+import { deleteQuestions } from '@/lib/qdelete';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,5 +22,16 @@ export const PATCH = route(async (req) => {
   must(id, 400, 'ID kerak');
   const { error } = await db().from('appeals').update({ status: 'done' }).eq('id', id);
   sbCheck({ error });
+  return ok({ ok: true });
+}, 'admin');
+
+// E'tiroz bildirilgan savolni bazadan butunlay o'chiradi (shu savolga tushgan barcha e'tirozlar yopiladi)
+export const DELETE = route(async (req) => {
+  const id = new URL(req.url).searchParams.get('id');
+  must(id, 400, 'ID kerak');
+  const { data: appeal } = await db().from('appeals').select('id,question_id').eq('id', id).maybeSingle();
+  must(appeal, 404, "E'tiroz topilmadi");
+  if (appeal.question_id) await deleteQuestions([appeal.question_id]);
+  else await db().from('appeals').update({ status: 'done' }).eq('id', id);
   return ok({ ok: true });
 }, 'admin');
