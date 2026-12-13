@@ -1,11 +1,14 @@
 'use client';
-import RichText, { QImage } from '@/components/RichText';
-import { Empty, ErrorBox, PageHeader, PageLoader } from '@/components/ui';
+import RichText, { QImage, RichInline } from '@/components/RichText';
+import { useState } from 'react';
+import Icon from '@/components/Icon';
+import { ConfirmModal, Empty, ErrorBox, PageHeader, PageLoader } from '@/components/ui';
 import { toast } from '@/components/Toaster';
 import { api, useFetch } from '@/lib/client';
 
 export default function AppealsPage() {
   const { data, error, loading, reload } = useFetch('/api/admin/appeals');
+  const [del, setDel] = useState(null);
   if (loading) return <PageLoader />;
   if (error) return <ErrorBox message={error} onRetry={reload} />;
 
@@ -16,6 +19,17 @@ export default function AppealsPage() {
     } catch (e) {
       toast(e.message, 'error');
     }
+  };
+
+  const removeQuestion = async () => {
+    try {
+      await api(`/api/admin/appeals?id=${del.id}`, { method: 'DELETE' });
+      toast("Savol bazadan o'chirildi", 'success');
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+    setDel(null);
+    reload();
   };
 
   return (
@@ -32,15 +46,19 @@ export default function AppealsPage() {
               {a.question.images.map((u) => <QImage key={u} src={u} className="max-h-40" />)}
               {a.question.options.map((o, i) => (
                 <div key={i} className={i === a.question.correct ? 'font-bold text-emerald-700' : 'text-slate-600'}>
-                  {i === a.question.correct ? '✓ ' : '• '}{o.text}
+                  {i === a.question.correct ? '✓ ' : '• '}<RichInline text={o.text} />
                   {o.image && <QImage src={o.image} className="max-h-24" />}
                 </div>
               ))}
             </div>
           ) : <p className="text-sm text-slate-400">Savol o'chirilgan.</p>}
-          <button className="btn btn-primary btn-sm" onClick={() => done(a.id)}>Ko'rib chiqildi</button>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn btn-primary btn-sm" onClick={() => done(a.id)}>Ko'rib chiqildi</button>
+            {a.question && <button className="btn btn-danger btn-sm" onClick={() => setDel(a)}><Icon name="trash" size={14} /> Savolni bazadan o'chirish</button>}
+          </div>
         </div>
       ))}
+      <ConfirmModal open={!!del} onClose={() => setDel(null)} onConfirm={removeQuestion} danger title="Savolni bazadan o'chirish" text="Savol butunlay o'chiriladi va unga tushgan barcha e'tirozlar yopiladi. Davom etayotgan testlardan ham olib tashlanadi. Tugallangan natijalardagi ballar o'zgarmaydi." confirmText="O'chirish" />
     </div>
   );
 }
