@@ -1,4 +1,5 @@
 import { regrade } from '@/lib/regrade';
+import { deleteQuestions } from '@/lib/qdelete';
 import { db, publicPrefix } from '@/lib/supabase';
 import { route, readJson, ok, must, sbCheck, HttpError } from '@/lib/route';
 
@@ -101,7 +102,6 @@ export const DELETE = route(async (req) => {
   const body = await readJson(req);
   const ids = Array.isArray(body.ids) ? body.ids.filter((x) => typeof x === 'string').slice(0, 500) : [];
   must(ids.length > 0, 400, 'Savollar tanlanmagan');
-  const { error } = await db().from('questions').delete().in('id', ids);
-  sbCheck({ error });
+  await deleteQuestions(ids);
   return ok({ deleted: ids.length });
 }, 'admin');
