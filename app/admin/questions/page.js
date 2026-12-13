@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from '@/components/Icon';
-import RichText, { QImage } from '@/components/RichText';
+import RichText, { QImage, RichInline } from '@/components/RichText';
 import { Badge, ConfirmModal, Empty, ErrorBox, Modal, PageHeader, PageLoader, Spinner } from '@/components/ui';
 import { toast } from '@/components/Toaster';
 import { api, useFetch } from '@/lib/client';
@@ -21,6 +21,8 @@ export default function QuestionsPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [dupe, setDupe] = useState(null); // { found }
+  const [dupeBusy, setDupeBusy] = useState(false);
   const size = 20;
 
   const load = useCallback(async () => {
@@ -49,6 +51,30 @@ export default function QuestionsPage() {
   const toggle = (id) => setSel((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const refresh = () => { meta.reload(); load(); };
 
+  const findDupes = async () => {
+    setDupeBusy(true);
+    try {
+      const r = await api('/api/admin/questions/dedupe', { method: 'POST', body: { apply: false } });
+      if (r.found === 0) toast("Takroriy savollar topilmadi", 'success');
+      else setDupe(r);
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      setDupeBusy(false);
+    }
+  };
+  const removeDupes = async () => {
+    try {
+      const r = await api('/api/admin/questions/dedupe', { method: 'POST', body: { apply: true } });
+      toast(`${r.deleted} ta takroriy savol o'chirildi`, 'success');
+      setDupe(null);
+      refresh();
+    } catch (e) {
+      toast(e.message, 'error');
+      setDupe(null);
+    }
+  };
+
   const remove = async () => {
     try {
       await api('/api/admin/questions', { method: 'DELETE', body: { ids: [...sel] } });
@@ -64,6 +90,7 @@ export default function QuestionsPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="Savollar bazasi" subtitle="Savollarni fayldan yuklang yoki qo'lda qo'shing">
+        <button className="btn btn-ghost" onClick={findDupes} disabled={dupeBusy} title="Bir xil savollarni topib, bittasini qoldirib qolganini o'chiradi">{dupeBusy ? <Spinner className="!h-4 !w-4" /> : <Icon name="layers" size={16} />} Dublikatlarni tozalash</button>
         <button className="btn btn-ghost" onClick={() => setEditing({})}><Icon name="plus" size={16} /> Qo'lda qo'shish</button>
         <button className="btn btn-primary" onClick={() => setImportOpen(true)}><Icon name="upload" size={16} /> Fayldan yuklash</button>
       </PageHeader>
@@ -112,7 +139,7 @@ export default function QuestionsPage() {
                   {r.options.map((o, i) => (
                     <li key={i} className={`flex items-start gap-1.5 rounded-lg px-2.5 py-1.5 text-xs ${i === r.correct ? 'bg-emerald-50 font-semibold text-emerald-800' : 'bg-slate-50 text-slate-600'}`}>
                       <b>{LETTERS[i]})</b>
-                      <span className="min-w-0 break-words">{o.text}{o.image && <QImage src={o.image} className="mt-1 max-h-16" />}</span>
+                      <span className="min-w-0 break-words"><RichInline text={o.text} />{o.image && <QImage src={o.image} className="mt-1 max-h-16" />}</span>
                     </li>
                   ))}
                 </ul>
@@ -133,6 +160,7 @@ export default function QuestionsPage() {
 
       <ImportModal open={importOpen} onClose={() => setImportOpen(false)} subjects={subjects} defaultSubject={subjectId} onDone={() => { setImportOpen(false); refresh(); }} label={label} />
       <EditModal item={editing} onClose={() => setEditing(null)} subjects={subjects} defaultSubject={subjectId} onDone={() => { setEditing(null); refresh(); }} label={label} />
+      <ConfirmModal open={!!dupe} onClose={() => setDupe(null)} onConfirm={removeDupes} danger title="Takroriy savollarni o'chirish" text={`${dupe?.found || 0} ta takroriy savol topildi (bir fanda matni va variantlari bir xil). Eng eskisi qoladi, qolganlari o'chiriladi. Avval o'quvchilar topshirgan natijalar saqlanadi.`} confirmText="O'chirish" />
       <ConfirmModal open={confirmDel} onClose={() => setConfirmDel(false)} onConfirm={remove} danger title="Savollarni o'chirish" text={`${sel.size} ta savol o'chiriladi. Oldingi test natijalari saqlanib qoladi.`} confirmText="O'chirish" />
     </div>
   );
@@ -359,7 +387,12 @@ function EditModal({ item, onClose, subjects, defaultSubject, onDone, label }) {
           <div><label className="label">Mavzu</label><input className="input" value={f.topic} onChange={(e) => setF({ ...f, topic: e.target.value })} placeholder="Masalan: Kvadrat tenglamalar" /></div>
         </div>
 
-        <div><label className="label">Savol matni</label><textarea className="input min-h-[90px]" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></div>
+        <div>
+          <label className="label">Savol matni</label>
+          <textarea className="input min-h-[90px]" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
+          <p className="mt-1 text-[11px] leading-snug text-slate-400">Formula: <code>$\frac{'{a+b}{2}'}$</code>, <code>$x^2+\sqrt{'{y}'}$</code>, <code>$\sin\alpha\le 1$</code> — dollar belgilari orasiga yozing. Oddiy daraja: <code>x^{'{2}'}</code>, indeks: <code>H_{'{2}'}O</code>.</p>
+          {/[$]|\^\{|_\{/.test(f.text) && <div className="mt-2 rounded-lg border border-indigo-100 bg-indigo-50/50 p-2.5 text-sm"><p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-indigo-400">Ko'rinishi</p><RichText text={f.text} /></div>}
+        </div>
 
         <div>
           <label className="label">Chizma / rasm</label>
@@ -385,6 +418,7 @@ function EditModal({ item, onClose, subjects, defaultSubject, onDone, label }) {
                 <button type="button" onClick={() => setF({ ...f, correct: i })} className={`mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-sm font-extrabold ${f.correct === i ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'}`} aria-label={`${LETTERS[i]} to'g'ri javob`}>{LETTERS[i]}</button>
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <input className="input" value={o.text} onChange={(e) => setOpt(i, { text: e.target.value })} placeholder={`${LETTERS[i]} variant`} />
+                  {/[$]|\^\{|_\{/.test(o.text) && <span className="ml-1 shrink-0 rounded bg-indigo-50 px-2 py-1 text-sm"><RichInline text={o.text} /></span>}
                   <div className="flex items-center gap-2">
                     {o.image && <><QImage src={o.image} className="h-12" /><button type="button" className="text-xs font-semibold text-rose-600" onClick={() => setOpt(i, { image: null })}>olib tashlash</button></>}
                     <label className="cursor-pointer text-xs font-semibold text-indigo-600 hover:underline">
