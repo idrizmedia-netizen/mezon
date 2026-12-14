@@ -68,6 +68,11 @@ export default function ResultPage({ params }) {
                   <p className="text-lg font-extrabold text-indigo-700">{fmtScore(s.scoreTenths)} <span className="text-sm font-semibold text-slate-400">/ {fmtScore(s.maxTenths)}</span></p>
                   {s.skip ? (
                     <Badge tone="emerald"><Icon name="award" size={12} /> Sertifikat: to'liq ball</Badge>
+                  ) : s.covered > 0 && s.source !== 'certificate' ? (
+                    <>
+                      <Badge tone="teal"><Icon name="award" size={12} /> Sertifikatdan {s.covered} ta savol hisobga olindi</Badge>
+                      <p className="mt-1 text-xs text-slate-500">{s.correct} / {s.asked} to'g'ri</p>
+                    </>
                   ) : s.source === 'certificate' ? (
                     <Badge tone="teal"><Icon name="award" size={12} /> Sertifikat bali hisoblandi</Badge>
                   ) : (
