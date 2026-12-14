@@ -69,8 +69,8 @@ export default function CertificatesPage() {
       <div className="card flex items-start gap-3 border-indigo-100 bg-indigo-50/60 p-4 text-sm text-indigo-900">
         <Icon name="info" className="mt-0.5 shrink-0" />
         <p>
-          Admin tasdiqlagan sertifikat foizi shu fanning maksimal ballidan ulush sifatida hisoblanadi. Foiz <b>{data.threshold}%</b> ga yetsa, fandan <b>to'liq ball</b> beriladi va
-          shu fandan test savollari chiqmaydi.
+          Admin tasdiqlagan sertifikat foizi shu fanning maksimal ballidan ulush sifatida hisoblanadi va shu ulushdagi savollar testda <b>chiqmaydi</b>. Masalan, 70% bo'lsa, savollarning 70% i hisobga olinadi, siz
+          qolgan 30% ini yechasiz. Foiz <b>{data.threshold}%</b> ga yetsa, fandan <b>to'liq ball</b> beriladi va shu fandan savol chiqmaydi.
         </p>
       </div>
 
