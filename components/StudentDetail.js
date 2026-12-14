@@ -127,7 +127,7 @@ export default function StudentDetail({ id, base = '/admin' }) {
                         {a.slots.map((x) => (
                           <tr key={x.slot}>
                             <td className="td !px-2 font-semibold">{x.name}</td>
-                            <td className="td !px-2">{x.skip ? '—' : `${x.correct} / ${x.asked}`}</td>
+                            <td className="td !px-2">{x.skip ? '—' : `${x.correct} / ${x.asked}`}{x.covered > 0 && !x.skip && <span className="ml-1 text-[11px] text-teal-600">(+{x.covered} sertifikatdan)</span>}</td>
                             <td className="td !px-2 font-bold">{fmtScore(x.scoreTenths)} <span className="font-normal text-slate-400">/ {fmtScore(x.maxTenths)}</span></td>
                             <td className="td !px-2"><Badge tone={x.source === 'certificate' ? 'amber' : 'indigo'}>{x.source === 'certificate' ? 'sertifikat' : 'test'}</Badge></td>
                           </tr>
