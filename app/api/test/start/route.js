@@ -124,7 +124,7 @@ export const POST = route(async (req, ctx, session) => {
   let position = 0;
   for (const slot of plan) {
     if (slot.skip) continue;
-    const ids = await pickQuestionIds(slot.subject_id, slot.count, seen);
+    const ids = await pickQuestionIds(slot.subject_id, slot.ask ?? slot.count, seen);
     if (!ids.length) {
       must(false, 409, `"${slot.name}" fanida hali savollar yuklanmagan. Admin bilan bog'laning.`);
     }
