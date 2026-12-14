@@ -291,11 +291,15 @@ export default function TestPage({ params }) {
               </div>
             ))}
           </div>
-          {test.plan.some((p) => p.skip) && (
-            <p className="mt-4 flex items-start gap-1.5 rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800">
-              <Icon name="award" size={14} className="mt-0.5 shrink-0" />
-              Sertifikat tufayli {test.plan.filter((p) => p.skip).map((p) => p.name).join(', ')} fanidan to'liq ball berilgan.
-            </p>
+          {test.plan.some((p) => p.covered > 0) && (
+            <div className="mt-4 space-y-1 rounded-lg bg-emerald-50 p-2.5 text-xs text-emerald-800">
+              {test.plan.filter((p) => p.covered > 0).map((p) => (
+                <p key={p.slot} className="flex items-start gap-1.5">
+                  <Icon name="award" size={14} className="mt-0.5 shrink-0" />
+                  <span>{p.name}: sertifikat ({p.certPercent}%) tufayli {p.skip ? "to'liq ball berilgan" : `${p.covered} ta savol hisobga olingan, qolgan ${p.count - p.covered} tasini yechasiz`}.</span>
+                </p>
+              ))}
+            </div>
           )}
         </aside>
       </div>
