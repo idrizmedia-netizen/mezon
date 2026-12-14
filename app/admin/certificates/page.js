@@ -127,7 +127,7 @@ export default function AdminCertificates() {
                   })}
                 </div>
                 <p className="mt-2 text-[11px] leading-snug text-slate-500">
-                  Ballni yoki foizni o'zgartiring — ikkinchisi avtomatik hisoblanadi. {pNum >= 100 ? "100% — fandan to'liq ball beriladi va savol chiqmaydi." : "Testda fan balli: test balli va shu sertifikat ballining kattasi."}
+                  Ballni yoki foizni o'zgartiring — ikkinchisi avtomatik hisoblanadi. {pNum >= 100 ? "100% — fandan to'liq ball beriladi va savol chiqmaydi." : `Shu foizga mos savollar testda chiqmaydi: asosiy fanda ${Math.floor((30 * pNum) / 100 + 1e-9)} ta, majburiy fanda ${Math.floor((10 * pNum) / 100 + 1e-9)} ta savol hisobga olinadi, qolganlari so'raladi.`}
                 </p>
               </div>
               <div><label className="label">Izoh (o'quvchiga ko'rinadi)</label><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ixtiyoriy" /></div>
