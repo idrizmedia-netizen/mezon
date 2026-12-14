@@ -12,6 +12,8 @@ const BLOCKS = [
   { key: 'm', label: 'Majburiy fan', max: 11 },
 ];
 const r1 = (n) => Math.round(n * 10) / 10;
+// Majburiy fanda sertifikat (foizi qanday bo'lmasin) to'liq ball beradi
+const blockPoints = (b, pct) => (b.key === 'm' ? (pct > 0 ? b.max : 0) : r1((b.max * pct) / 100));
 
 const TABS = [['pending', 'Kutilmoqda'], ['approved', 'Tasdiqlangan'], ['rejected', 'Rad etilgan']];
 
@@ -78,7 +80,7 @@ export default function AdminCertificates() {
             <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
               <div className="min-w-0">
                 <p className="font-semibold text-slate-800">{c.students?.full_name || '—'} <span className="font-normal text-slate-400">· {c.students?.login}</span></p>
-                <p className="text-sm text-slate-600">{c.subject_name} — <b>{c.percent}%</b> <span className="text-slate-400">≈ {r1(93 * c.percent / 100).toFixed(1)} / {r1(63 * c.percent / 100).toFixed(1)} / {r1(11 * c.percent / 100).toFixed(1)} ball</span></p>
+                <p className="text-sm text-slate-600">{c.subject_name} — <b>{c.percent}%</b> <span className="text-slate-400">≈ {r1(93 * c.percent / 100).toFixed(1)} / {r1(63 * c.percent / 100).toFixed(1)} / {blockPoints(BLOCKS[2], c.percent).toFixed(1)} ball</span></p>
                 <p className="text-xs text-slate-400">{fmtDate(c.created_at)}{c.note ? ` · ${c.note}` : ''}</p>
               </div>
               <div className="flex items-center gap-2">
@@ -116,7 +118,7 @@ export default function AdminCertificates() {
                 <p className="mb-2 text-xs font-bold uppercase tracking-wide text-indigo-800">Bu sertifikat nechta ball beradi</p>
                 <div className="space-y-1.5">
                   {BLOCKS.map((b) => {
-                    const v = r1((b.max * pNum) / 100);
+                    const v = blockPoints(b, pNum);
                     const active = b.key === block;
                     return (
                       <button key={b.key} type="button" onClick={() => setBlock(b.key)} className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${active ? 'bg-white shadow ring-1 ring-indigo-300' : 'hover:bg-white/70'}`}>
@@ -127,7 +129,7 @@ export default function AdminCertificates() {
                   })}
                 </div>
                 <p className="mt-2 text-[11px] leading-snug text-slate-500">
-                  Ballni yoki foizni o'zgartiring — ikkinchisi avtomatik hisoblanadi. {pNum >= 100 ? "100% — fandan to'liq ball beriladi va savol chiqmaydi." : `Shu foizga mos savollar testda chiqmaydi: asosiy fanda ${Math.floor((30 * pNum) / 100 + 1e-9)} ta, majburiy fanda ${Math.floor((10 * pNum) / 100 + 1e-9)} ta savol hisobga olinadi, qolganlari so'raladi.`}
+                  Ballni yoki foizni o'zgartiring — ikkinchisi avtomatik hisoblanadi. {pNum >= 100 ? "100% — fandan to'liq ball beriladi va savol chiqmaydi." : `Asosiy fanda shu foizga mos ${Math.floor((30 * pNum) / 100 + 1e-9)} ta savol hisobga olinadi va testda chiqmaydi. Majburiy fanda sertifikat (eng past darajasi ham) to'liq 11 ball beradi va savol chiqmaydi.`}
                 </p>
               </div>
               <div><label className="label">Izoh (o'quvchiga ko'rinadi)</label><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ixtiyoriy" /></div>
