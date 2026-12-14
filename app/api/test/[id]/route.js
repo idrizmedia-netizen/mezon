@@ -38,6 +38,7 @@ export const GET = route(async (req, { params }, session) => {
       weight: p.weight,
       skip: p.skip,
       certPercent: p.certPercent ?? null,
+      covered: p.covered || 0,
     })),
     items: items.map((i) => {
       const q = qmap[i.question_id];
