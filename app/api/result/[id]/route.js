@@ -2,6 +2,7 @@ import { db, fetchAll, getSettings } from '@/lib/supabase';
 import { orderFor, applyOrder } from '@/lib/optorder';
 import { route, ok, must, sbCheck } from '@/lib/route';
 import { finishAttempt } from '@/lib/scoring';
+import { aiEnabled } from '@/lib/ai';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +40,7 @@ export const GET = route(async (req, { params }, session) => {
     total_tenths: attempt.total_tenths,
     result: attempt.result,
     recommendations: attempt.recommendations,
+    aiEnabled: aiEnabled(),
     reviewOpen: show_review,
     review: items.map((i) => {
       const q = qmap[i.question_id];
