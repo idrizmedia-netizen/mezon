@@ -4,7 +4,9 @@ import Link from 'next/link';
 import Icon from '@/components/Icon';
 import RichText, { QImage } from '@/components/RichText';
 import { Badge, Bar, ErrorBox, PageLoader, toneForPercent } from '@/components/ui';
-import { fmtDate, fmtDuration, fmtScore, useFetch } from '@/lib/client';
+import MarkdownLite from '@/components/MarkdownLite';
+import { toast } from '@/components/Toaster';
+import { api, fmtDate, fmtDuration, fmtScore, useFetch } from '@/lib/client';
 
 const TONE_BOX = {
   emerald: 'border-emerald-200 bg-emerald-50 text-emerald-900',
@@ -16,6 +18,50 @@ const TONE_BOX = {
 };
 const TONE_ICON = { summary: 'target', progress: 'trend', priority: 'flag', weak: 'alert', mid: 'zap', good: 'check', strong: 'star', blank: 'info', time: 'clock', cert: 'award', plan: 'book' };
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+function AiAdvice({ id, initial }) {
+  const [ai, setAi] = useState(initial || null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const ask = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      const r = await api(`/api/result/${id}/ai`, { method: 'POST' });
+      setAi(r.ai);
+    } catch (e) {
+      setErr(e.message);
+      toast(e.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="card overflow-hidden border-violet-200">
+      <div className="flex items-center gap-2 bg-gradient-to-r from-violet-600 to-indigo-600 px-5 py-3 text-white">
+        <Icon name="zap" size={18} />
+        <h2 className="text-base font-extrabold">AI maslahatchi</h2>
+        <span className="ml-auto rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">shaxsiy tahlil</span>
+      </div>
+      <div className="p-5">
+        {ai ? (
+          <>
+            <MarkdownLite text={ai.text} />
+            <p className="mt-4 border-t border-slate-100 pt-3 text-[11px] text-slate-400">Bu tavsiya sun'iy intellekt tomonidan sizning natijangiz asosida tuzilgan. Xato bo'lishi mumkin — o'qituvchingiz bilan ham maslahatlashing.</p>
+          </>
+        ) : (
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-600">Natijangizdagi fanlar, xatolar va zaif mavzularga qarab aniq o'quv rejasi tuzib beradi.</p>
+            <button className="btn btn-primary shrink-0" onClick={ask} disabled={busy}>
+              {busy ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> Tahlil qilinmoqda...</> : <><Icon name="zap" size={16} /> AI tavsiya olish</>}
+            </button>
+          </div>
+        )}
+        {err && !ai && <p className="mt-3 text-sm font-semibold text-rose-600">{err}</p>}
+      </div>
+    </div>
+  );
+}
 
 export default function ResultPage({ params }) {
   const { data, error, loading, reload } = useFetch(`/api/result/${params.id}`);
@@ -101,6 +147,8 @@ export default function ResultPage({ params }) {
           </div>
         ))}
       </div>
+
+      {data.aiEnabled && <AiAdvice id={data.id} initial={recommendations?.ai} />}
 
       {!reviewOpen ? (
         <div className="card flex items-center gap-3 p-5 text-sm text-slate-600">
