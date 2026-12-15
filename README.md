@@ -46,6 +46,13 @@
 - **Variantlar:** har bir testda to'g'ri javob harflari A/B/C/D bo'yicha teng taqsimlanadi, ketma-ket 3 ta bir xil harf kelmaydi; "Hammasi to'g'ri" kabi variantlar oxirida qoladi. Qayta urinishda avval ko'rilmagan savollar tanlanadi.
 - **Maktablar:** admin "Maktablar" bo'limida maktab qo'shadi (login/parol beriladi). Maktab admini `/login` orqali kirib, faqat o'z o'quvchilarini qo'shadi, ruxsat/qayta urinish beradi, Excel/PDF hisobot oladi.
 
+## AI maslahatchi (bepul, ixtiyoriy)
+
+Natija sahifasida o'quvchi "AI tavsiya olish" tugmasini bosib, fanlari, xatolari va zaif mavzulari bo'yicha shaxsiy o'quv rejasini oladi.
+Yoqish: https://aistudio.google.com/apikey dan bepul kalit oling va Vercel → Settings → Environment Variables ga `AI_API_KEY` sifatida qo'shing, so'ng qayta deploy qiling.
+Kalit qo'yilmasa, AI bloki ko'rinmaydi. Har bir urinish uchun tavsiya bir marta yaratilib saqlanadi. AI'ga o'quvchining ismi yuborilmaydi, faqat ballar va mavzular.
+Boshqa provayder (Groq, OpenRouter) uchun `env.example` dagi `AI_BASE_URL` va `AI_MODEL` o'zgartiriladi.
+
 ## 2. GitHub'ga yuklash
 
 ```bash
