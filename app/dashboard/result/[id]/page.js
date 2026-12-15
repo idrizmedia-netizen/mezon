@@ -51,7 +51,7 @@ function AiAdvice({ id, initial }) {
           </>
         ) : (
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-slate-600">Natijangizdagi fanlar, xatolar va zaif mavzularga qarab aniq o'quv rejasi tuzib beradi.</p>
+            <p className="text-sm text-slate-600">Natijangizni tanqidiy baholaydi, o'zingizga savollar beradi va aniq raqamli maqsadlar qo'yib beradi.</p>
             <button className="btn btn-primary shrink-0" onClick={ask} disabled={busy}>
               {busy ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> Tahlil qilinmoqda...</> : <><Icon name="zap" size={16} /> AI tavsiya olish</>}
             </button>
