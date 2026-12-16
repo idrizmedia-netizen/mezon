@@ -7,7 +7,7 @@ export const GET = route(async (req) => {
   const status = new URL(req.url).searchParams.get('status') || 'pending';
   let q = db()
     .from('certificates')
-    .select('id,student_id,subject_name,percent,file_url,status,note,created_at,reviewed_at,students(full_name,login)')
+    .select('*,students(full_name,login)')
     .order('created_at', { ascending: false })
     .limit(300);
   if (['pending', 'approved', 'rejected'].includes(status)) q = q.eq('status', status);
