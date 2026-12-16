@@ -19,7 +19,7 @@ export const GET = route(async (req, ctx, session) => {
   const [subjects, directions, certs, attempts, settings] = await Promise.all([
     sb.from('subjects').select('id,name,kind').eq('active', true).order('id'),
     sb.from('directions').select('id,name,subject1_id,subject2_id').eq('active', true).order('id'),
-    sb.from('certificates').select('id,subject_name,percent,status,note,created_at').eq('student_id', student.id).order('created_at', { ascending: false }),
+    sb.from('certificates').select('*').eq('student_id', student.id).order('created_at', { ascending: false }),
     sb.from('attempts').select('id,status,total_tenths,started_at,ends_at,finished_at,plan,direction_id').eq('student_id', student.id).order('started_at', { ascending: false }),
     getSettings(),
   ]);
