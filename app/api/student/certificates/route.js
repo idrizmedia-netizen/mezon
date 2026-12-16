@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 export const GET = route(async (req, ctx, session) => {
   const { data, error } = await db()
     .from('certificates')
-    .select('id,subject_name,percent,file_url,status,note,created_at')
+    .select('*')
     .eq('student_id', session.sid)
     .order('created_at', { ascending: false });
   sbCheck({ error });
@@ -18,6 +18,8 @@ export const POST = route(async (req, ctx, session) => {
   const subjectName = String(body.subject_name || '').trim();
   const percent = Number(body.percent);
   const fileUrl = String(body.file_url || '');
+  const block = String(body.block || '');
+  must(['a1', 'a2', 'm'].includes(block), 400, 'Sertifikat qaysi blok uchunligini tanlang (1-asosiy, 2-asosiy yoki majburiy fan)');
 
   must(subjectName, 400, 'Fanni tanlang');
   must(Number.isFinite(percent) && percent >= 0 && percent <= 100, 400, 'Sertifikat foizi 0 dan 100 gacha bo\'lishi kerak');
@@ -33,11 +35,19 @@ export const POST = route(async (req, ctx, session) => {
     .eq('status', 'pending');
   must((count || 0) < 10, 400, 'Tekshiruvda juda ko\'p sertifikat bor. Admin ko\'rib chiqishini kuting.');
 
-  const { data, error } = await db()
+  let { data, error } = await db()
     .from('certificates')
-    .insert({ student_id: session.sid, subject_name: subjectName, percent, file_url: fileUrl })
+    .insert({ student_id: session.sid, subject_name: subjectName, percent, file_url: fileUrl, block })
     .select('id')
     .single();
+  // "block" ustuni hali bazaga qo'shilmagan bo'lsa ham sertifikat yuborilaversin
+  if (error && /block/i.test(error.message || '')) {
+    ({ data, error } = await db()
+      .from('certificates')
+      .insert({ student_id: session.sid, subject_name: subjectName, percent, file_url: fileUrl })
+      .select('id')
+      .single());
+  }
   sbCheck({ error });
   return ok({ id: data.id });
 }, 'student');
