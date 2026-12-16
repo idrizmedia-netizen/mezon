@@ -33,7 +33,7 @@ export default function AdminCertificates() {
       setPercent(String(review.percent));
       setNote(review.note || '');
       const k = data?.kinds?.[String(review.subject_name).trim().toLowerCase()] || [];
-      setBlock(k.includes('main') ? 'a1' : k.includes('mandatory') ? 'm' : 'a1');
+      setBlock(review.block || (k.includes('main') ? 'a1' : k.includes('mandatory') ? 'm' : 'a1'));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [review]);
@@ -80,7 +80,7 @@ export default function AdminCertificates() {
             <div key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
               <div className="min-w-0">
                 <p className="font-semibold text-slate-800">{c.students?.full_name || '—'} <span className="font-normal text-slate-400">· {c.students?.login}</span></p>
-                <p className="text-sm text-slate-600">{c.subject_name} — <b>{c.percent}%</b> <span className="text-slate-400">≈ {r1(93 * c.percent / 100).toFixed(1)} / {r1(63 * c.percent / 100).toFixed(1)} / {blockPoints(BLOCKS[2], c.percent).toFixed(1)} ball</span></p>
+                <p className="text-sm text-slate-600">{c.subject_name} — <b>{c.percent}%</b>{c.block && <span className="ml-2 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700">{BLOCKS.find((b) => b.key === c.block)?.label}</span>} <span className="text-slate-400">≈ {r1(93 * c.percent / 100).toFixed(1)} / {r1(63 * c.percent / 100).toFixed(1)} / {blockPoints(BLOCKS[2], c.percent).toFixed(1)} ball</span></p>
                 <p className="text-xs text-slate-400">{fmtDate(c.created_at)}{c.note ? ` · ${c.note}` : ''}</p>
               </div>
               <div className="flex items-center gap-2">
@@ -109,7 +109,7 @@ export default function AdminCertificates() {
               )}
             </div>
             <div className="space-y-3">
-              <p className="text-sm"><b>{review.students?.full_name}</b><br /><span className="text-slate-500">Fan: {review.subject_name}</span></p>
+              <p className="text-sm"><b>{review.students?.full_name}</b><br /><span className="text-slate-500">Fan: {review.subject_name}</span>{review.block && <><br /><span className="text-indigo-700">O'quvchi tanlagan blok: <b>{BLOCKS.find((b) => b.key === review.block)?.label}</b></span></>}</p>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="label">Foiz (%)</label><input className="input" type="number" min="0" max="100" step="0.1" value={percent} onChange={(e) => { setPtxt(null); setPercent(e.target.value); }} /></div>
                 <div><label className="label">Ball ({cur.label}, {cur.max} dan)</label><input className="input" type="number" min="0" max={cur.max} step="0.1" value={ptxt ?? (percent === '' ? '' : points)} onChange={(e) => { setPtxt(e.target.value); setPoints(e.target.value); }} onBlur={() => setPtxt(null)} /></div>
