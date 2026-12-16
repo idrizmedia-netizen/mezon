@@ -12,9 +12,17 @@ const STATUS = {
   rejected: { tone: 'rose', label: 'Rad etilgan' },
 };
 
+const BLOCK_OPTS = [
+  ['a1', '1-asosiy fan', '93 ball blok'],
+  ['a2', '2-asosiy fan', '63 ball blok'],
+  ['m', 'Majburiy fan', '11 ball blok'],
+];
+const BLOCK_LABEL = { a1: '1-asosiy fan', a2: '2-asosiy fan', m: 'Majburiy fan' };
+
 export default function CertificatesPage() {
   const { data, error, loading, reload } = useFetch('/api/student/me');
   const [subject, setSubject] = useState('');
+  const [block, setBlock] = useState('');
   const [percent, setPercent] = useState('');
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -31,15 +39,17 @@ export default function CertificatesPage() {
     e.preventDefault();
     const p = Number(percent);
     if (!subject) return toast('Fanni tanlang', 'error');
+    if (!block) return toast('Sertifikat qaysi blok uchunligini tanlang', 'error');
     if (!Number.isFinite(p) || p < 0 || p > 100) return toast('Foiz 0 dan 100 gacha bo\'lishi kerak', 'error');
     if (!file) return toast('Sertifikat faylini tanlang', 'error');
     if (file.size > 10 * 1024 * 1024) return toast('Fayl hajmi 10 MB dan oshmasligi kerak', 'error');
     setBusy(true);
     try {
       const [url] = await uploadFiles([{ blob: file, name: file.name, type: file.type }]);
-      await api('/api/student/certificates', { method: 'POST', body: { subject_name: subject, percent: p, file_url: url } });
+      await api('/api/student/certificates', { method: 'POST', body: { subject_name: subject, percent: p, file_url: url, block } });
       toast('Sertifikat yuborildi. Admin tasdiqlagach ball hisobga olinadi.', 'success');
       setSubject('');
+      setBlock('');
       setPercent('');
       setFile(null);
       if (inputRef.current) inputRef.current.value = '';
@@ -90,6 +100,17 @@ export default function CertificatesPage() {
           </div>
         </div>
         <div>
+          <label className="label">Sertifikat qaysi blok uchun?</label>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {BLOCK_OPTS.map(([k, l, d]) => (
+              <button key={k} type="button" onClick={() => setBlock(k)} className={`rounded-xl border px-3 py-2.5 text-left transition ${block === k ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-300' : 'border-slate-200 hover:bg-slate-50'}`}>
+                <span className={`block text-sm font-bold ${block === k ? 'text-indigo-800' : 'text-slate-700'}`}>{l}</span>
+                <span className="text-xs text-slate-400">{d}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
           <label className="label">Sertifikat fayli (rasm yoki PDF, 10 MB gacha)</label>
           <input ref={inputRef} className="input file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:font-semibold file:text-indigo-700" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} />
         </div>
@@ -109,7 +130,7 @@ export default function CertificatesPage() {
             {data.certs.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                 <div className="min-w-0">
-                  <p className="font-semibold text-slate-800">{c.subject_name} — {c.percent}%</p>
+                  <p className="font-semibold text-slate-800">{c.subject_name} — {c.percent}%{c.block ? <span className="ml-2 text-xs font-medium text-indigo-600">· {BLOCK_LABEL[c.block]}</span> : null}</p>
                   <p className="text-xs text-slate-400">{fmtDate(c.created_at)}{c.note ? ` · ${c.note}` : ''}</p>
                 </div>
                 <div className="flex items-center gap-2">
